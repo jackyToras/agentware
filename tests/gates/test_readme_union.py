@@ -39,6 +39,28 @@ ROADMAP_REDACTED_LINES = (16, 21, 25)
 ATTRIBUTION_SEP = "\u2014 "
 ROADMAP_ATTRIBUTION = "the operator"
 
+#: Content updates to `ROADMAP.md` since the merge, declared line by line:
+#: 1-indexed line number in the tagged file -> its text today, `None` for a line
+#: that is gone. The tagged file with exactly these edits is what must be there,
+#: so an edit that is not declared here still reddens the test.
+#: 2026-12-27: one item of the strategic roadmap is settled and leaves the list.
+ROADMAP_UPDATES = {
+    74: ("- ⬜ **Open — the product & business half:** CI, "
+         "sandbox-by-default, GTM/wedge proof, and the"),
+    81: ("> **Gate logic:** nothing is diligence-proof until "
+         "CI exists (#2);"),
+    87: None,
+    109: ("**The 4 that matter most:** (#2) add CI so every "
+         "gate actually runs; (#3–4) sandbox-by-default + "
+         "close"),
+    110: ("the team-sync RCE before any team GA; (#5) a free "
+         "honesty pass so the strong evidence stops getting"),
+    111: "discounted.",
+    147: ("1. **The 4 strategic blockers** (#2 CI, #3 "
+         "sandbox-default, #4 team-sync, #5 honesty pass) — "
+         "the"),
+}
+
 #: Six anchors this tree contributes; the donor README carries none of them.
 LOCAL_ANCHORS = (
     ("hero image", "docs/assets/hero.png"),
@@ -118,6 +140,10 @@ class RoadmapPreservedTest(unittest.TestCase):
         the three changed lines differing ONLY in the attribution token after
         its trailing em dash. A fourth changed line, a changed word anywhere
         else, or a re-personalised attribution each reddens it.
+
+        Content updates made since then stand in `ROADMAP_UPDATES`. They are
+        applied to the tagged text first, so they are held to the same standard:
+        exactly the declared lines, with exactly the declared text.
         """
         code, blob = _git("show", "%s:ROADMAP.md" % PRE_MERGE_TAG)
         if code != 0:
@@ -128,6 +154,12 @@ class RoadmapPreservedTest(unittest.TestCase):
             return
         was = blob.decode("utf-8").splitlines()
         now = live.decode("utf-8").splitlines()
+        for number, text in ROADMAP_UPDATES.items():
+            self.assertNotEqual(was[number - 1], text,
+                                "line %d: the ledger claims an update that did "
+                                "not happen" % number)
+        was = [ROADMAP_UPDATES.get(i, line) for i, line in enumerate(was, 1)]
+        was = [line for line in was if line is not None]
         self.assertEqual(len(was), len(now),
                          "the redaction may not add or remove a line")
         changed = [i for i, (a, b) in enumerate(zip(was, now)) if a != b]
