@@ -4,6 +4,10 @@ See `tests.unit.ops._review_orchestrator_support` for the
 shared header.
 """
 
+import sys
+import types
+from unittest import mock
+
 from tests._paths import HAS_MODE_BITS
 
 from tests.unit.ops._review_orchestrator_support import (  # noqa: F401
@@ -458,3 +462,126 @@ class PromptArgvSizeContainmentTests(unittest.TestCase):
         # in the gap would still E2BIG pre-fork on Linux.
         self.assertGreater(self.mod.REVIEW_PROMPT_ARGV_MAX, 0)
         self.assertLess(self.mod.REVIEW_PROMPT_ARGV_MAX + 1, 131072)
+
+    # --- Windows: 32,767 characters for the WHOLE command line --------------
+
+    WINDOWS_CMDLINE_MAX = 32767
+
+    def _limit_as_on(self, os_name):
+        """Make `_review_build_invocation` use the limit of another platform.
+        The helper is replaced, never `os.name`: that breaks pathlib and
+        subprocess on the platform the test really runs on."""
+        orig = self.mod._review_prompt_argv_max
+        limit = orig(os_name)
+        self.mod._review_prompt_argv_max = lambda: limit
+        self.addCleanup(setattr, self.mod, "_review_prompt_argv_max", orig)
+        return limit
+
+    def _build(self, prompt):
+        cmd, stdin_data, _env = self.mod._review_build_invocation(
+            self.cfg, "agentware-adversarial-reviewer", prompt)
+        return cmd, stdin_data
+
+    def test_windows_limit_routes_medium_prompts_to_stdin(self):
+        self._limit_as_on("nt")
+        prompts = ["x" * n for n in (15001, 33000, 41000, 65536)]
+        # The limit counts BYTES: 8,000 characters, 16,000 bytes.
+        prompts.append("\u00e9" * 8000)
+        for prompt in prompts:
+            with self.subTest(chars=len(prompt), first=prompt[0]):
+                cmd, stdin_data = self._build(prompt)
+                self.assertEqual(stdin_data, prompt)
+                self.assertNotIn(prompt, cmd)
+
+    def test_windows_longest_argv_prompt_fits_the_command_line(self):
+        # Quoting can double a prompt, so the limit must hold for the ESCAPED
+        # command, with a long path to the program on top.
+        limit = self._limit_as_on("nt")
+        os.environ["AGENTWARE_CLI"] = "C:\\a b\\" + "d" * 240 + "\\claude.exe"
+        for unit in ("x", '"', '\\"'):
+            prompt = (unit * limit)[:limit]
+            with self.subTest(unit=unit):
+                cmd, stdin_data = self._build(prompt)
+                self.assertIsNone(stdin_data)
+                self.assertEqual(cmd[-1], prompt)
+                self.assertLess(
+                    len(self.mod.subprocess.list2cmdline(cmd)),
+                    self.WINDOWS_CMDLINE_MAX)
+
+    def test_other_platforms_keep_their_limit(self):
+        self.assertEqual(self.mod._review_prompt_argv_max(),
+                         self.mod._review_prompt_argv_max(os.name))
+        self.assertEqual(self._limit_as_on("posix"), 65536)
+        cmd, stdin_data = self._build("x" * 65536)
+        self.assertEqual((cmd[-1], stdin_data), ("x" * 65536, None))
+        cmd, stdin_data = self._build("x" * 65537)
+        self.assertNotIn("x" * 65537, cmd)
+        self.assertEqual(stdin_data, "x" * 65537)
+
+    def test_production_uses_the_limit_of_the_platform_it_runs_on(self):
+        # Production names no platform, so this goes through the DEFAULT, and
+        # for both platforms on any host. Only the name `os` inside
+        # `reviewagent` is replaced, never `os.name`.
+        import agentware_lib.features.reviewagent as reviewagent
+        for os_name, limit in (("nt", 15000), ("posix", 65536)):
+            stand_in = types.SimpleNamespace(name=os_name, environ=os.environ)
+            with self.subTest(os_name=os_name), \
+                    mock.patch.object(reviewagent, "os", stand_in):
+                cmd, stdin_data = self._build("x" * limit)
+                self.assertEqual((cmd[-1], stdin_data), ("x" * limit, None))
+                longer = "x" * (limit + 1)
+                self.assertEqual(self._build(longer)[1], longer)
+
+    def _diagnose_spawn_error(self, winerror, text):
+        """Run one review whose spawn raises Windows' FileNotFoundError."""
+        calls = []
+
+        def fake_run(cmd, **kwargs):
+            calls.append(cmd)
+            exc = FileNotFoundError(2, text)
+            exc.winerror = winerror  # the constructor sets it on Windows only
+            raise exc
+
+        self.mod.subprocess.run = fake_run
+        stream = io.StringIO()
+        out = self.mod._review_invoke_agent(
+            "reviewer:correctness", "agentware-adversarial-reviewer",
+            "PROMPT", self.cfg, timeout=30, stream=stream)
+        self.assertEqual(out, "", "fail-closed: '' -> agent did NOT run")
+        self.assertEqual(len(calls), 1, "a command that cannot start is "
+                                        "TERMINAL -- no retry")
+        self.assertEqual(self.sleeps, [])
+        return stream.getvalue()
+
+    def test_windows_too_long_command_is_never_labeled_agent_not_found(self):
+        diag = self._diagnose_spawn_error(
+            206, "The filename or extension is too long")
+        self.assertNotIn("agent not found", diag)
+        self.assertIn("unspawnable command", diag)
+        self.assertIn("command line", diag)
+        self.assertIn("The filename or extension is too long", diag)
+
+    def test_windows_missing_program_is_still_agent_not_found(self):
+        diag = self._diagnose_spawn_error(
+            2, "The system cannot find the file specified")
+        self.assertIn("agent not found", diag)
+        self.assertNotIn("unspawnable command", diag)
+
+    def test_medium_prompt_reaches_a_real_process_on_this_platform(self):
+        # A REAL start, no shell script, so it runs on Windows too. Only the
+        # `claude` part of the command is replaced; the prompt stays where
+        # `_review_build_invocation` put it.
+        prompt = "\u00e9" + "x" * 40998 + "\u20ac"
+        self.assertEqual(len(prompt), 41000)
+        cmd, stdin_data, env = self.mod._review_build_invocation(
+            self.cfg, "agentware-adversarial-reviewer", prompt)
+        count = ("import os, sys; a = sys.argv[1:]; "
+                 "print(len(os.fsencode(a[0]) if a "
+                 "else sys.stdin.buffer.read()))")
+        stand_in = [sys.executable, "-c", count]
+        stand_in += [arg for arg in cmd if arg == prompt]
+        res = self.mod._review_spawn_once(
+            stand_in, env, self.tmp, 60, stdin_data)
+        self.assertIsNone(res["oserror"])
+        self.assertEqual(res["returncode"], 0, res["stderr_tail"])
+        self.assertEqual(int(res["stdout"]), len(prompt.encode("utf-8")))

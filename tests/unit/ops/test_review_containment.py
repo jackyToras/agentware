@@ -1,8 +1,15 @@
 """DeadlineClassContainmentTests, BlackholeFanoutContainmentTests, NonUtf8DiffResolutionTests -- split from `test_review_orchestrator` (task 58).
+StdinDeadlineContainmentTests -- the deadline of a prompt that rides stdin.
 
 See `tests.unit.ops._review_orchestrator_support` for the
 shared header.
 """
+
+import hashlib
+import sys
+import time
+import types
+from unittest import mock
 
 from tests.unit.ops._review_orchestrator_support import (  # noqa: F401
     argparse, contextlib, io, json, load_cli, os, pinned_review_env,
@@ -117,6 +124,125 @@ class DeadlineClassContainmentTests(unittest.TestCase):
         self.assertFalse(is_dc(None, 900))
         # bool is an int subclass — True must not read as a 1-second duration.
         self.assertFalse(is_dc({"duration": True}, 900))
+
+class StdinDeadlineContainmentTests(unittest.TestCase):
+    """The per-agent deadline must also hold for a prompt that rides stdin.
+
+    On Windows `Popen.communicate()` writes `input` to the pipe BEFORE it looks
+    at the deadline. A child that never reads its prompt blocked that write as
+    soon as the pipe was full, so the review gate waited for as long as the
+    child lived. There the prompt is now a file, which nobody has to write
+    while the child runs. The children here are REAL processes."""
+
+    SLEEP = 15
+
+    def setUp(self):
+        self.mod = load_cli()
+        import agentware_lib.features.reviewagent as reviewagent
+        self.agent = reviewagent
+        self.sleeps = []
+        self._patch(reviewagent, "REVIEW_SLEEP", self.sleeps.append)
+        self.mod._REVIEW_TIMEOUT_BREAKER["tripped"] = False
+        self.addCleanup(self.mod._REVIEW_TIMEOUT_BREAKER.update, tripped=False)
+        self.tmp = tempfile.mkdtemp(prefix="aw-stdin-deadline-")
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+
+    def _patch(self, target, name, value):
+        patcher = mock.patch.object(target, name, value)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def _as_on(self, os_name):
+        """`reviewagent` sees another platform. Only ITS name `os` is replaced:
+        a patched `os.name` would break pathlib and subprocess."""
+        return mock.patch.object(self.agent, "os", types.SimpleNamespace(
+            name=os_name, environ=os.environ))
+
+    def _invoke(self, script, prompt, **kwargs):
+        """Run the real wrapper with `script` in place of `claude` and the
+        prompt on stdin. Returns (output, diagnostics, seconds)."""
+        self._patch(self.agent, "_review_build_invocation",
+                    lambda *a: ([sys.executable, "-c", script], prompt,
+                                dict(os.environ)))
+        stream = io.StringIO()
+        start = time.monotonic()
+        out = self.mod._review_invoke_agent(
+            "reviewer:perf", "agentware-adversarial-reviewer", prompt, {},
+            cwd=self.tmp, stream=stream, **kwargs)
+        return out, stream.getvalue(), time.monotonic() - start
+
+    def test_child_that_never_reads_its_prompt_is_cut_off(self):
+        never_reads = "import time; time.sleep(%d)" % self.SLEEP
+        for size in (20000, 200000):
+            with self.subTest(size=size):
+                self.mod._REVIEW_TIMEOUT_BREAKER["tripped"] = False
+                out, diag, seconds = self._invoke(
+                    never_reads, "x" * size, timeout=1)
+                self.assertEqual(out, "")
+                # The deadline fires on time, so the retry cap and the breaker
+                # get to see it.
+                self.assertEqual(
+                    diag.count("reviewer:perf timed out after 1s"), 2, diag)
+                self.assertTrue(self.mod._REVIEW_TIMEOUT_BREAKER["tripped"])
+                self.assertLess(seconds, self.SLEEP)
+
+    def test_child_that_hangs_after_reading_its_prompt_is_cut_off(self):
+        reads_then_hangs = ("import sys, time; sys.stdin.buffer.read(); "
+                            "time.sleep(%d)" % self.SLEEP)
+        out, diag, seconds = self._invoke(
+            reads_then_hangs, "x" * 200000, timeout=2, retries=0)
+        self.assertEqual(out, "")
+        self.assertIn("reviewer:perf timed out after 2s", diag)
+        self.assertLess(seconds, self.SLEEP)
+
+    def test_windows_prompt_is_a_file_and_every_byte_arrives(self):
+        # Runs on every platform, so a CI without Windows locks the Windows
+        # way too: no `input`, which is what blocks there. Elsewhere the pipe
+        # stays.
+        real_run = self.mod.subprocess.run
+        seen = []
+
+        def spy(cmd, **kwargs):
+            seen.append(kwargs)
+            return real_run(cmd, **kwargs)
+
+        self._patch(self.mod.subprocess, "run", spy)
+        digest = ("import hashlib, sys; "
+                  "print(hashlib.sha256(sys.stdin.buffer.read()).hexdigest())")
+        prompt = "\u00e9\r\n\x00\x1a\ud800" + "x\n" * 100000 + "\u20ac"
+        data = prompt.encode("utf-8", "replace")
+        for os_name in ("nt", "posix"):
+            with self.subTest(os_name=os_name), self._as_on(os_name):
+                res = self.mod._review_spawn_once(
+                    [sys.executable, "-c", digest], dict(os.environ),
+                    self.tmp, 60, prompt)
+                self.assertEqual(res["returncode"], 0, res["stderr_tail"])
+                self.assertEqual(res["stdout"].strip(),
+                                 hashlib.sha256(data).hexdigest())
+                if os_name == "nt":
+                    self.assertNotIn("input", sorted(seen[-1]))
+                    self.assertTrue(seen[-1]["stdin"].closed)
+                else:
+                    self.assertNotIn("stdin", sorted(seen[-1]))
+                    self.assertTrue(seen[-1]["input"] == data)
+
+    def test_windows_prompt_that_cannot_be_stored_is_named(self):
+        # Python reports a missing temporary folder as FileNotFoundError: that
+        # must not read as a missing agent, and a retry cannot help.
+        def no_file(*args, **kwargs):
+            raise FileNotFoundError(2, "No usable temporary directory found")
+
+        self._patch(self.mod.subprocess, "run", mock.Mock())
+        self._patch(tempfile, "TemporaryFile", no_file)
+        with self._as_on("nt"):
+            out, diag, _seconds = self._invoke("pass", "x" * 20000, timeout=30)
+        self.assertEqual(out, "", "fail-closed: '' -> agent did NOT run")
+        self.mod.subprocess.run.assert_not_called()
+        self.assertEqual(self.sleeps, [])
+        self.assertEqual(diag.count("spawn failed"), 1)
+        self.assertNotIn("agent not found", diag)
+        self.assertIn("could not be spawned", diag)
+        self.assertIn("No usable temporary directory found", diag)
 
 class BlackholeFanoutContainmentTests(unittest.TestCase):
     """Remediation round 4 (test-quality) — lock the HEADLINE containment

@@ -179,6 +179,13 @@ tagged release yet, so everything shipped so far sits under `[Unreleased]`.
   verdict and exits non-zero on a finding, and a gate arm proves each goes red on
   a planted defect. (The invariants themselves were never unguarded — the gates
   tier enforced them throughout; it was the command-line form that was vacuous.)
+- **The review step could not start on a medium-sized change on Windows.** A review
+  text between about 32,000 and 65,536 characters was too long for a Windows command
+  line, so every reviewer failed and the run was blocked. Such a text now goes through
+  standard input. A command that is too long is also no longer reported as "agent not
+  found". The time limit for a reviewer now also holds on Windows when the reviewer never
+  reads a text sent that way; before, the review step waited for as long as it lived.
+  macOS and Linux are unchanged.
 
 ### Changed
 
