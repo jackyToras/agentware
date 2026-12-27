@@ -160,7 +160,9 @@ _check_resolved_spec() {
 # validate_model_routing — fail at startup on incompatible CLI/model combos, missing binaries,
 # invalid escalation thresholds, or unparseable `[model:` tags on open plan.md tasks.
 validate_model_routing() {
-  declare -F validate_escalation_args >/dev/null 2>&1 && validate_escalation_args
+  if declare -F validate_escalation_args >/dev/null 2>&1; then
+    validate_escalation_args
+  fi
   local row label m c l r2 line tag_model
   for row in "PRE_MODEL|${PRE_MODEL:-}|$PRE_CLI|${PRE_LOCAL:-}" \
              "MAIN_MODEL|${MAIN_MODEL:-}|$MAIN_CLI|${MAIN_LOCAL:-}" \
@@ -174,9 +176,12 @@ validate_model_routing() {
   if [[ -z "${CLI_MAIN_MODEL:-}" && -f "${DOCS_DIR:-}/plan.md" ]]; then
     while IFS= read -r line; do
       tag_model="$(_parse_task_model_tag "$line")" || exit 1
-      [[ -n "$tag_model" ]] && _check_resolved_spec "plan.md task tag" "$tag_model" "$MAIN_CLI" "${MAIN_LOCAL:-}"
+      if [[ -n "$tag_model" ]]; then
+        _check_resolved_spec "plan.md task tag" "$tag_model" "$MAIN_CLI" "${MAIN_LOCAL:-}"
+      fi
     done < <(grep -E '^[[:space:]]*-[[:space:]]*(⬜|🟡)[[:space:]]*\*\*[0-9]' "$DOCS_DIR/plan.md" 2>/dev/null || true)
   fi
+  return 0
 }
 
 run_agent() {

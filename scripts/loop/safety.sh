@@ -125,8 +125,12 @@ check_task_escalation() {
   local cur_axes="" fb_axes=""
   if declare -F _apply_model_spec >/dev/null 2>&1; then
     local R_CLI R_MODEL R_LOCAL
-    _apply_model_spec "${cur_spec:-}" "$MAIN_CLI" "${MAIN_LOCAL:-}" 2>/dev/null && cur_axes="$R_CLI|$R_LOCAL|$R_MODEL"
-    _apply_model_spec "$FALLBACK_MODEL" "$MAIN_CLI" "${MAIN_LOCAL:-}" 2>/dev/null && fb_axes="$R_CLI|$R_LOCAL|$R_MODEL"
+    if _apply_model_spec "${cur_spec:-}" "$MAIN_CLI" "${MAIN_LOCAL:-}" 2>/dev/null; then
+      cur_axes="$R_CLI|$R_LOCAL|$R_MODEL"
+    fi
+    if _apply_model_spec "$FALLBACK_MODEL" "$MAIN_CLI" "${MAIN_LOCAL:-}" 2>/dev/null; then
+      fb_axes="$R_CLI|$R_LOCAL|$R_MODEL"
+    fi
     if [[ -n "$cur_axes" && "$cur_axes" == "$fb_axes" ]]; then
       return 0
     fi

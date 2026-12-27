@@ -235,6 +235,27 @@ class LoopModelRoutingTest(unittest.TestCase):
         self.assertNotEqual(rc, 0, out)
         self.assertIn("gpt-oss-20b", out)
 
+        # Regression: untagged open tasks must exit 0 under `set -e` in validate_model_routing.
+        self._write_plan(
+            "# Plan\n\n## Tasks\n\n"
+            "- ⬜ **1** First untagged task.\n"
+            "  *Verify:* ok.\n"
+            "- ⬜ **2** Second untagged task.\n"
+            "  *Verify:* ok.\n"
+        )
+        rc, out = self._run_bash(
+            'CLI=claude; MODEL=""; PRE_CLI=claude; PRE_MODEL=""; PRE_LOCAL=""\n'
+            'MAIN_CLI=claude; MAIN_MODEL=""; MAIN_LOCAL=""\n'
+            'POST_CLI=claude; POST_MODEL=""; POST_LOCAL=""\n'
+            'FALLBACK_MODEL=""; DRY_RUN=false\n'
+            'source "$LOOP_LIB_DIR/markers.sh"\n'
+            'source "$LOOP_LIB_DIR/spawn.sh"\n'
+            'validate_model_routing\n'
+            'echo UNTAGGED_VALID_OK\n'
+        )
+        self.assertEqual(rc, 0, out)
+        self.assertIn("UNTAGGED_VALID_OK", out)
+
     def test_escalation_counts_active_task_iterations_with_edits_and_stall_abort_works(self):
         rc, out = self._run_bash(
             'source "$LOOP_LIB_DIR/common.sh"\n'

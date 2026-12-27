@@ -60,7 +60,9 @@ run_main_loop() {
   task_iterations=0
   task_escalated=false
   ACTIVE_MAIN_MODEL=""
-  [[ -z "${CLI_MAIN_MODEL:-}" ]] && { ACTIVE_MAIN_MODEL="$(current_task_model)" || exit 1; }
+  if [[ -z "${CLI_MAIN_MODEL:-}" ]]; then
+    ACTIVE_MAIN_MODEL="$(current_task_model)" || exit 1
+  fi
 
   # Stage propagation (Task 7): main-loop spawns are attributed to loop-main.
   export AGENTWARE_STAGE="loop-main"
@@ -86,7 +88,9 @@ run_main_loop() {
         task_escalated=false
         noprogress_streak=0
         ACTIVE_MAIN_MODEL=""
-        [[ -z "${CLI_MAIN_MODEL:-}" ]] && { ACTIVE_MAIN_MODEL="$(current_task_model)" || exit 1; }
+        if [[ -z "${CLI_MAIN_MODEL:-}" ]]; then
+          ACTIVE_MAIN_MODEL="$(current_task_model)" || exit 1
+        fi
       elif [[ "$task_escalated" != true && -z "${CLI_MAIN_MODEL:-}" ]]; then
         ACTIVE_MAIN_MODEL="$(current_task_model)" || exit 1
       fi
