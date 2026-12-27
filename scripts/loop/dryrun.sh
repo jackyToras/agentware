@@ -16,9 +16,15 @@ if [[ "$DRY_RUN" == true ]]; then
   echo "Runtime (pre):   $PRE_CLI${PRE_MODEL:+ model=$PRE_MODEL}${PRE_LOCAL:+ local=$PRE_LOCAL}"
   echo "Runtime (main):  $MAIN_CLI${MAIN_MODEL:+ model=$MAIN_MODEL}${MAIN_LOCAL:+ local=$MAIN_LOCAL}"
   echo "Runtime (post):  $POST_CLI${POST_MODEL:+ model=$POST_MODEL}${POST_LOCAL:+ local=$POST_LOCAL}"
-  [[ -n "${FALLBACK_MODEL:-}" ]] && echo "Fallback model:  $FALLBACK_MODEL (escalate after $ESCALATE_AFTER stall(s))"
-  _dry_task_model="$(current_task_model)"
-  [[ -n "$_dry_task_model" ]] && echo "Next task model: $_dry_task_model (from plan.md)"
+  [[ -n "${FALLBACK_MODEL:-}" ]] && echo "Fallback model:  $FALLBACK_MODEL (escalate after $ESCALATE_AFTER iteration(s))"
+  _dry_task_model=""
+  _dry_task_model="$(current_task_model)" || exit 1
+  if [[ -n "${CLI_MAIN_MODEL:-}" ]]; then
+    [[ -n "$_dry_task_model" ]] && echo "Next task model: $CLI_MAIN_MODEL (--main-model overrides plan.md '$_dry_task_model')"
+    _dry_task_model=""
+  else
+    [[ -n "$_dry_task_model" ]] && echo "Next task model: $_dry_task_model (from plan.md)"
+  fi
   echo "Knowledge dir:   ${KDIR:-<unconfigured>} (initialized: $INITIALIZED)"
   echo "Max iterations:  $MAX_ITERATIONS"
   echo "Skip pre:        $SKIP_PRE"

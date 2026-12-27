@@ -82,17 +82,25 @@ CLI_POST_MODEL=""
 FALLBACK_MODEL=""
 ESCALATE_AFTER=2
 
+_require_flag_val() {
+  local flag="$1" val="${2:-}"
+  if [[ -z "$val" || "$val" == -* ]]; then
+    echo "Error: $flag requires a value${val:+ (got '$val')}" >&2
+    exit 1
+  fi
+}
+
 while [[ $# -gt 0 ]]; do
   case $1 in
     --max-iterations) MAX_ITERATIONS="$2"; shift 2 ;;
     --agent) AGENT="$2"; shift 2 ;;
     --skip-pre) SKIP_PRE=true; shift ;;
     --skip-post) SKIP_POST=true; shift ;;
-    --pre-model) CLI_PRE_MODEL="$2"; shift 2 ;;
-    --main-model) CLI_MAIN_MODEL="$2"; shift 2 ;;
-    --post-model) CLI_POST_MODEL="$2"; shift 2 ;;
-    --fallback-model) FALLBACK_MODEL="$2"; shift 2 ;;
-    --escalate-after) ESCALATE_AFTER="$2"; shift 2 ;;
+    --pre-model)      _require_flag_val "$1" "${2:-}"; CLI_PRE_MODEL="$2"; shift 2 ;;
+    --main-model)     _require_flag_val "$1" "${2:-}"; CLI_MAIN_MODEL="$2"; shift 2 ;;
+    --post-model)     _require_flag_val "$1" "${2:-}"; CLI_POST_MODEL="$2"; shift 2 ;;
+    --fallback-model) _require_flag_val "$1" "${2:-}"; FALLBACK_MODEL="$2"; shift 2 ;;
+    --escalate-after) _require_flag_val "$1" "${2:-}"; ESCALATE_AFTER="$2"; shift 2 ;;
     --dry-run) DRY_RUN=true; shift ;;
     --validate) VALIDATE=true; shift ;;
     --no-stream) NO_STREAM=true; shift ;;
@@ -104,7 +112,7 @@ while [[ $# -gt 0 ]]; do
 done
 
 if ! [[ "$ESCALATE_AFTER" =~ ^[1-9][0-9]*$ ]]; then
-  echo "Error: --escalate-after must be a positive integer (got '$ESCALATE_AFTER')"
+  echo "Error: --escalate-after must be a positive integer (got '$ESCALATE_AFTER')" >&2
   exit 1
 fi
 

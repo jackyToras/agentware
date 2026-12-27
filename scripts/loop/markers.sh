@@ -44,14 +44,52 @@ current_task_id() {
   printf '%s\n' "$line" | sed -E 's/^[[:space:]]*-[[:space:]]*(⬜|🟡)[[:space:]]*\*\*([0-9][0-9.]*)\*\*.*/\2/'
 }
 
-# current_task_model — extract optional `[model: <id>]` from the first open task line.
+# _parse_task_model_tag <task-line> — parse `[model: <id>]` ONLY as a prefix
+# immediately after `**<id>**`. Supports spaces, `@` versions, CLI prefixes, and
+# balanced inner `[...]` brackets (e.g. `claude-opus-5-6[1m]`). Reports malformed
+# prefix tags to stderr and returns 1 so callers never silently fall back.
+_parse_task_model_tag() {
+  local line="$1" rest body="" val="" ch depth=1 i=0
+  rest="$(printf '%s\n' "$line" | sed -E 's/^[[:space:]]*-[[:space:]]*(⬜|🟡)[[:space:]]*\*\*[0-9][0-9.]*\*\*[[:space:]]*//')"
+  if [[ ! "$rest" =~ ^\[[[:space:]]*[Mm][Oo][Dd][Ee][Ll][[:space:]]*: ]]; then
+    return 0
+  fi
+  body="${rest#"${BASH_REMATCH[0]}"}"
+  while [[ $i -lt ${#body} ]]; do
+    ch="${body:$i:1}"
+    if [[ "$ch" == "[" ]]; then
+      depth=$((depth + 1))
+      val="${val}${ch}"
+    elif [[ "$ch" == "]" ]]; then
+      depth=$((depth - 1))
+      if [[ $depth -eq 0 ]]; then
+        break
+      fi
+      val="${val}${ch}"
+    else
+      val="${val}${ch}"
+    fi
+    i=$((i + 1))
+  done
+  if [[ $depth -ne 0 ]]; then
+    echo "Error: unclosed [model: tag in task line: $line" >&2
+    return 1
+  fi
+  val="$(printf '%s' "$val" | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//')"
+  local _id_re='^[]a-zA-Z0-9._:/@[ +-]+$'
+  if [[ -z "$val" || ! "$val" =~ $_id_re ]]; then
+    echo "Error: unparseable [model: tag '$val' in task line: $line" >&2
+    return 1
+  fi
+  printf '%s\n' "$val"
+}
+
+# current_task_model — extract optional `[model: <id>]` prefix from the first open task line.
 current_task_model() {
   local line
   line="$(active_task_line)"
   [[ -n "$line" ]] || return 0
-  if [[ "$line" =~ \[[[:space:]]*[Mm][Oo][Dd][Ee][Ll]:[[:space:]]*([a-zA-Z0-9._:/-]+)[[:space:]]*\] ]]; then
-    printf '%s\n' "${BASH_REMATCH[1]}"
-  fi
+  _parse_task_model_tag "$line"
 }
 
 # Returns 0 if every '> LEARNED:' marker in the worklog is promoted (zero knowledge

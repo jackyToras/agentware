@@ -93,14 +93,90 @@ $_skill_line"
 #                   executor (design: pre+post stay cloud; promote/merge route to
 #                   cloud too). No model override (the agent's own frontmatter).
 #   *             — unknown role: fall back to the global CLI/MODEL.
+_is_claude_model_name() {
+  case "$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')" in
+    haiku|haiku\[*|haiku@*|sonnet|sonnet\[*|sonnet@*|opus|opus\[*|opus@*|claude-*|"claude "*|*anthropic*) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+_is_openai_cloud_model_name() {
+  case "$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')" in
+    gpt-oss-*) return 1 ;;
+    gpt-4*|gpt-5*|o1|o1-*|o3|o3-*|o4|o4-*|codex|codex-*) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+# _apply_model_spec <spec> <default-cli> <default-local>
+# Resolve CLI + local provider + model ID together into caller's R_CLI/R_LOCAL/R_MODEL.
+_apply_model_spec() {
+  local spec="$1" def_cli="$2" def_local="$3"
+  if [[ -z "$spec" ]]; then
+    R_CLI="$def_cli"; R_MODEL=""; R_LOCAL="$def_local"; return 0
+  fi
+  case "$spec" in
+    claude/*:*) echo "Error: 'claude' runtime does not support a local provider (spec '$spec')." >&2; return 1 ;;
+    claude:*)   R_CLI="claude"; R_LOCAL=""; R_MODEL="${spec#claude:}" ;;
+    codex/*:*)
+      local rest="${spec#codex/}"
+      R_CLI="codex"; R_LOCAL="${rest%%:*}"; R_MODEL="${rest#*:}"
+      [[ -n "$R_LOCAL" ]] || { echo "Error: empty local provider in model spec '$spec'." >&2; return 1; } ;;
+    codex:*)    R_CLI="codex"; R_LOCAL=""; R_MODEL="${spec#codex:}" ;;
+    *)
+      if _is_claude_model_name "$spec"; then      R_CLI="claude"; R_LOCAL=""; R_MODEL="$spec"
+      elif _is_openai_cloud_model_name "$spec"; then R_CLI="codex";  R_LOCAL=""; R_MODEL="$spec"
+      else R_CLI="$def_cli"; R_LOCAL="$def_local"; R_MODEL="$spec"
+      fi ;;
+  esac
+  [[ -n "$R_MODEL" ]] || { echo "Error: empty model name in spec '$spec'." >&2; return 1; }
+  if [[ "$R_CLI" == codex && -z "$R_LOCAL" ]] && _is_claude_model_name "$R_MODEL"; then
+    echo "Error: Codex cloud cannot serve Claude model '$R_MODEL' (spec '$spec')." >&2; return 1
+  elif [[ "$R_CLI" == codex && -n "$R_LOCAL" ]] && { _is_claude_model_name "$R_MODEL" || _is_openai_cloud_model_name "$R_MODEL"; }; then
+    echo "Error: local provider '$R_LOCAL' cannot serve cloud model '$R_MODEL' (spec '$spec')." >&2; return 1
+  elif [[ "$R_CLI" == claude ]] && ! _is_claude_model_name "$R_MODEL"; then
+    echo "Error: 'claude' runtime cannot serve non-Claude model '$R_MODEL' (use 'codex:' or 'codex/<provider>:')." >&2; return 1
+  fi
+}
+
 resolve_role_axes() {
   case "$1" in
-    pre)   R_CLI="$PRE_CLI";  R_MODEL="$PRE_MODEL";  R_LOCAL="$PRE_LOCAL" ;;
-    main)  R_CLI="$MAIN_CLI"; R_MODEL="${ACTIVE_MAIN_MODEL:-$MAIN_MODEL}"; R_LOCAL="$MAIN_LOCAL" ;;
-    post)  R_CLI="$POST_CLI"; R_MODEL="$POST_MODEL"; R_LOCAL="$POST_LOCAL" ;;
+    pre)   _apply_model_spec "${PRE_MODEL:-}" "$PRE_CLI" "${PRE_LOCAL:-}" || return 1 ;;
+    main)  _apply_model_spec "${ACTIVE_MAIN_MODEL:-${MAIN_MODEL:-}}" "$MAIN_CLI" "${MAIN_LOCAL:-}" || return 1 ;;
+    post)  _apply_model_spec "${POST_MODEL:-}" "$POST_CLI" "${POST_LOCAL:-}" || return 1 ;;
     cloud) R_CLI="claude";    R_MODEL="";            R_LOCAL="" ;;
     *)     R_CLI="$CLI";      R_MODEL="$MODEL";       R_LOCAL="" ;;
   esac
+}
+
+_check_resolved_spec() {
+  local label="$1" spec="$2" def_cli="$3" def_local="$4" R_CLI R_MODEL R_LOCAL
+  _apply_model_spec "$spec" "$def_cli" "$def_local" || { echo "Error: invalid $label '$spec'." >&2; exit 1; }
+  if [[ "${DRY_RUN:-false}" != true ]] && ! command -v "$R_CLI" >/dev/null 2>&1; then
+    echo "Error: $label '$spec' resolves to '$R_CLI', which is not on PATH." >&2; exit 1
+  fi
+}
+
+# validate_model_routing — fail at startup on incompatible CLI/model combos, missing binaries,
+# invalid escalation thresholds, or unparseable `[model:` tags on open plan.md tasks.
+validate_model_routing() {
+  declare -F validate_escalation_args >/dev/null 2>&1 && validate_escalation_args
+  local row label m c l r2 line tag_model
+  for row in "PRE_MODEL|${PRE_MODEL:-}|$PRE_CLI|${PRE_LOCAL:-}" \
+             "MAIN_MODEL|${MAIN_MODEL:-}|$MAIN_CLI|${MAIN_LOCAL:-}" \
+             "POST_MODEL|${POST_MODEL:-}|$POST_CLI|${POST_LOCAL:-}" \
+             "FALLBACK_MODEL|${FALLBACK_MODEL:-}|$MAIN_CLI|${MAIN_LOCAL:-}"; do
+    label="${row%%|*}"; r2="${row#*|}"
+    m="${r2%%|*}"; r2="${r2#*|}"; c="${r2%%|*}"; l="${r2#*|}"
+    [[ -n "$m" ]] || continue
+    _check_resolved_spec "$label" "$m" "$c" "$l"
+  done
+  if [[ -z "${CLI_MAIN_MODEL:-}" && -f "${DOCS_DIR:-}/plan.md" ]]; then
+    while IFS= read -r line; do
+      tag_model="$(_parse_task_model_tag "$line")" || exit 1
+      [[ -n "$tag_model" ]] && _check_resolved_spec "plan.md task tag" "$tag_model" "$MAIN_CLI" "${MAIN_LOCAL:-}"
+    done < <(grep -E '^[[:space:]]*-[[:space:]]*(⬜|🟡)[[:space:]]*\*\*[0-9]' "$DOCS_DIR/plan.md" 2>/dev/null || true)
+  fi
 }
 
 run_agent() {
