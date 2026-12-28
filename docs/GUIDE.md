@@ -45,6 +45,13 @@ After that you never run onboarding again.
 > Your knowledge dir is pinned in `~/.agentware/config.env` (in your HOME, not the
 > package). Override per-shell anytime with `export AGENTWARE_KNOWLEDGE_DIR=...`.
 
+> **The end of an installation.** `scripts/agentware register-install` checks that
+> git, bash, jq and Claude Code or Codex are there and says "Installation
+> successful." It keeps a small record in `~/.agentware/install.json`: a random id,
+> the day, system, processor, version, Python version, which of the two agents is
+> installed, and how memfor was installed. No name, path or address. Look at it
+> with `scripts/agentware register-install --show`. It stays on your computer.
+
 ---
 
 ## The three commands (run from anywhere)

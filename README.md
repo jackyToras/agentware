@@ -312,7 +312,7 @@ dispatch tail, and nothing else. Every line of domain code lives in
 layered Python package of 203 modules. Layers import strictly downward —
 **core → knowledge → retrieval → ops → features → cli** (`cli` is the leaf that
 assembles the parser and `main()`) — and an upward module-level import is a test
-failure, not a style note. Each of the 45 verbs is declared by the module that
+failure, not a style note. Each of the 46 verbs is declared by the module that
 owns it, so adding one touches exactly one file. The generated
 [`catalog/modules.json`](catalog/modules.json) manifest and the
 [router table](scripts/agentware_lib/README.md) map each module to what it owns

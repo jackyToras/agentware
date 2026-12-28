@@ -31,6 +31,10 @@ tagged release yet, so everything shipped so far sits under `[Unreleased]`.
 
 ### Added
 
+- **An installation ends with a clear word.** `agentware register-install` is the
+  last step of the onboarding. It checks that git, bash, jq and Claude Code or
+  Codex are there, saves a small record of the installation on this computer and
+  says "Installation successful." or what is missing.
 - **Team setup is documented.** The README and `docs/GUIDE.md` now cover org mode:
   per-team folders, joining, the curated shared space, and its current limits.
 - **A layered, stdlib-only package.** All domain code moved out of a single
