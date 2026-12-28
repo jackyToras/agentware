@@ -27,7 +27,8 @@ Done means:
 - [x] Agentware starts with whichever Python 3 really runs, and says so when there is none.
 - [x] What reports "saved" is saved, also when several processes save at once.
 - [x] Windows paths mean the same in Bash and in Python.
-- [x] All text is UTF-8 and ends its lines with LF.
+- [x] All text that agentware's Python code writes is UTF-8 and ends its lines with LF. What
+      the hooks and the loop write through `jq` followed in pull request 15.
 - [x] The guard on agentware's own files recognises Windows paths.
 - [x] The test suite runs on Windows, and every failure that is left is known.
 - [x] macOS and Linux still run plain `python3` and keep `fcntl`.
@@ -55,7 +56,7 @@ and CI on Windows or Linux.
       *Check:* `tests/integration/test_cross_process_locks.py`.
 - [x] **3. Every save waits for a busy file, and joining a team takes a lock.** `a979f47`.
       *Check:* `tests/integration/test_saves_under_contention.py`.
-- [x] **4. UTF-8 and LF everywhere.** `1896da6`.
+- [x] **4. UTF-8 and LF in all text that the Python code writes.** `1896da6`.
       *Check:* `tests/integration/test_text_is_utf8_and_lf.py`.
 - [x] **5. Windows paths and child processes.** `c98ce52`, `50e1166`.
       *Check:* `tests/integration/test_windows_paths_and_processes.py`.
@@ -68,11 +69,13 @@ and CI on Windows or Linux.
       rules as the reference.
 - [x] **9. Merge gates and the Codex log run in the Bash that came with Git.** `012b9b1`.
       *Check:* `tests/integration/test_gates_run_in_bash.py`.
-- [x] **10. The test suite runs on Windows** and no longer touches the real home folder.
-      `e69c92d`, `960a496`, `ec69851`.
+- [x] **10. The test suite runs on Windows,** and the tests that were then found to write to
+      the real home folder use a temporary one. Two more were found after the merge, see the
+      end of "What turned out differently". `e69c92d`, `960a496`, `ec69851`.
       *Check:* all four tiers on Windows.
-- [x] **11. Start without `python3`, and check the tools before onboarding.** `394f461`,
-      `66d9dcf`, `4fa8694`, `2b7328c`.
+- [x] **11. Start without `python3`, repair the `PLAN_AW` and `WORK_AW` shortcuts, and check
+      the tools before onboarding.** `394f461`, `66d9dcf`, `4fa8694`, `2b7328c`. Shortcuts that
+      already exist have to be replaced by hand, `CHANGELOG.md` says how.
       *Check:* `tests/integration/test_windows_python_lookup.py`, and a run on a clean
       Windows 11 machine.
 - [x] **12. Repair what the review found.** `44b80fd`, `c1079b8`, `6ed1425`, `6fe245d`.
@@ -122,7 +125,9 @@ and CI on Windows or Linux.
 | `recall` of an entry with ✓ | stops with `UnicodeEncodeError` | works |
 | `scripts\agentware` and `C:\...` against the guard | let through | refused |
 
-The counts depend on timing, so the "before" numbers change from run to run.
+The counts depend on timing, so the "before" numbers change from run to run. The first row was
+measured with a stand-in for the placeholder of the Windows store. The clean Windows 11 machine
+had the real one.
 
 - **Windows, all four tiers:** 7,553 tests, 32 failures. 30 are the updater, one expects the
   help text of Python 3.13, and one fails only with a throwaway home folder. Part of the run
@@ -130,11 +135,13 @@ The counts depend on timing, so the "before" numbers change from run to run.
 - **macOS:** the required GitHub job passed on `6fe245d` merged with `main`, all 21 stages. The
   job on `ec69851` shows as failed because GitHub had no free Mac. No test ran.
 - **Linux** (Ubuntu 24.04, Python 3.13): `ec69851` and `main` give the same result in every
-  stage. Three stages fail on both. The last four commits were not run on Linux.
+  stage. Three stages fail on both. On `ec69851` only the stages that its last commit could
+  affect were run again, the others ran before it. The last four commits were not run on Linux.
 - **Clean Windows 11 machine:** start, hooks, a real onboarding, saving, search, shortcuts and
   the preview of the loop passed. That was six commits before the end.
 - **`gate release`** was not run before the merge. It passed on Windows on the same day, on the
-  merge commit `c8ca279`.
+  merge commit `c8ca279`. That proves little: two of its three checks (`gold-fixture` and
+  `reliability-delta`) had no earlier result to compare with, and then they pass.
 
 **Not tested before the merge:** a complete loop run on Windows, the shortcuts with a real
 Claude session, and user names with spaces or accents on the newest Git. A complete loop run
@@ -146,8 +153,9 @@ with a stand-in agent followed in pull request 15.
   team list and the plan commands had no lock on any system.
 - The first repair of saving was not enough. With readers that never pause, 2 of 18 saves still
   failed. The second commit made that 0 of 152.
-- Two faults were not about Windows at all and are now fixed everywhere: agents that overwrote
-  each other's plan edits, and team members who were lost when several joined at once.
+- Three faults were not about Windows at all and are now fixed everywhere: agents that
+  overwrote each other's plan edits, team members who were lost when several joined at once,
+  and the shortcuts `PLAN_AW` and `WORK_AW`, which always said "no project resolved".
 
 Left open on purpose:
 
@@ -155,6 +163,12 @@ Left open on purpose:
 - An agent that edits `plan.md` directly in an editor does not take the lock.
 - Entries saved on Windows before this change keep CR LF, and `relate` still refuses them.
 - An old copy of agentware ignores the new lock, so every copy in use must be updated.
+
+Found after the merge and still open:
+
+- The test modules `test_decommit` and `test_kbpull` still write to
+  `~/.agentware/skills.lock.json` in the real home folder, and the first one can empty it.
+- Without `jq`, the hooks still write carriage returns on Windows for values with several lines.
 
 Followed later: schedules that said "installed" and never ran, and carriage returns from `jq`
 (pull request 15).
