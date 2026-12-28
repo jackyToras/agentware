@@ -7165,6 +7165,7 @@
       "anchor_symbols": [
         "REVIEW_AGENT_TIMEOUT",
         "REVIEW_PROMPT_ARGV_MAX",
+        "REVIEW_PROMPT_ARGV_MAX_WINDOWS",
         "REVIEW_REVIEWER_PERSONA",
         "REVIEW_SLEEP",
         "REVIEW_SLOW_FAILURE_FRACTION",
@@ -7178,8 +7179,10 @@
         "_review_invoke_agent",
         "_review_is_deadline_class",
         "_review_is_transient_failure",
+        "_review_prompt_argv_max",
         "_review_spawn_diagnostic",
-        "_review_spawn_once"
+        "_review_spawn_once",
+        "_review_stdin"
       ],
       "depended_on_by": [
         "agentware_lib.ops.checkupemit",
