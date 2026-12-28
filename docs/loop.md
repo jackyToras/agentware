@@ -34,8 +34,9 @@ updates a worklog as it goes. The runner is `agentware.sh`.
 ./agentware.sh my-feature --max-iterations 30
 ./agentware.sh my-feature --dry-run
 
-# Inject extra prompt fragments.
+# Inject extra prompt fragments or pick phase models / fallback for one run.
 ./agentware.sh my-feature --main-prompt "Use the dev environment, not prod."
+./agentware.sh my-feature --pre-model opus --main-model haiku --fallback-model opus --escalate-after 2
 ```
 
 The loop supports two agent runtimes — **Claude Code** and **OpenAI Codex** —
@@ -94,6 +95,27 @@ profile**. Each phase resolves three axes from its own keys:
   provider) — **byte-identical to today's all-cloud default**. Global
   `AGENTWARE_CLI`/`AGENTWARE_MODEL` still apply to every phase; a phase key only
   *overrides* its own phase.
+- **Per-run phase flags.** `--pre-model M`, `--main-model M`, and `--post-model M`
+  override `PRE_MODEL`, `MAIN_MODEL`, and `POST_MODEL` for a single run without
+  editing `config.env`.
+- **Per-task `[model: <id>]` tags in `plan.md`.** Prefixing an open task directly
+  after its number — e.g. `- ⬜ **1** [model: haiku] ...` — routes that task
+  to `<id>` (supporting spaces, `@` versions, `[1m]` suffixes, and explicit
+  `claude:`, `codex:`, or `codex/<provider>:` prefixes; malformed prefix tags
+  fail startup rather than falling back silently). An explicit `--main-model`
+  flag wins over `plan.md` tags for that run.
+- **CLI & provider resolution together.** Recognised Claude names (`haiku`,
+  `sonnet`, `opus`, `claude-*`, `*anthropic*`) switch to cloud `claude`, OpenAI
+  cloud names switch to cloud `codex`, and unrecognised names (e.g. `fable`,
+  `opusplan`, Bedrock ARNs, gateway IDs) pass straight through to the configured
+  runtime. Incompatible combinations (such as local providers asked to serve
+  cloud models, or missing target CLIs) fail at startup.
+- **Iteration-based fallback escalation.** `--fallback-model M` and
+  `--escalate-after N` (default `2`) track incomplete iterations spent on the
+  active open task — even when files changed — and upgrade once to `M` after `N`
+  tries, resetting when the loop advances to the next task. When
+  `--fallback-model` is set, `--escalate-after` cannot exceed
+  `AGENTWARE_NOPROGRESS_LIMIT` (default `3`).
 - **Resolved ONCE at run start, immutable mid-loop.** The loop reads every
   phase's axes into bash vars before the first spawn — `run_agent` makes zero
   per-iteration config subprocess calls, and nothing the model emits can re-route

@@ -256,6 +256,33 @@ class LoopModelRoutingTest(unittest.TestCase):
         self.assertEqual(rc, 0, out)
         self.assertIn("UNTAGGED_VALID_OK", out)
 
+    def test_unknown_and_alias_models_pass_through_in_dryrun(self):
+        self._write_plan(
+            "# Plan\n\n## Tasks\n\n"
+            "- ⬜ **1** Plain task.\n"
+            "  *Verify:* ok.\n"
+        )
+        bedrock_arn = "arn:aws:bedrock:us-east-1:123456789012:inference-profile/custom-model"
+        for model_id in ("fable", "opusplan", "best", "glm-4.6", bedrock_arn):
+            rc, out = self._run_bash(
+                'source "$LOOP_LIB_DIR/common.sh"\n'
+                'source "$LOOP_LIB_DIR/usage.sh"\n'
+                'set -- 261225-test-feat --dry-run\n'
+                'source "$LOOP_LIB_DIR/args.sh"\n'
+                'source "$LOOP_LIB_DIR/routing.sh"\n'
+                'INITIALIZED=false; STATE_DIR="$DOCS_DIR/.loop"; FEATURE_UPPER="TEST"\n'
+                'PRE_PROMPT="pre"; MAIN_PROMPT="main"; POST_PROMPT="post"\n'
+                'source "$LOOP_LIB_DIR/markers.sh"\n'
+                'source "$LOOP_LIB_DIR/safety.sh"\n'
+                'source "$LOOP_LIB_DIR/spawn.sh"\n'
+                'validate_model_routing\n'
+                'source "$LOOP_LIB_DIR/dryrun.sh"\n',
+                extra_env={"AGENTWARE_MODEL": model_id},
+            )
+            self.assertEqual(rc, 0, f"{model_id}: {out}")
+            self.assertIn("Runtime (main):  claude model=" + model_id, out)
+            self.assertIn("--model " + model_id, out)
+
     def test_escalation_counts_active_task_iterations_with_edits_and_stall_abort_works(self):
         rc, out = self._run_bash(
             'source "$LOOP_LIB_DIR/common.sh"\n'

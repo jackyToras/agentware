@@ -4,7 +4,7 @@
 - **Date:** 2026-12-24, state of 2026-12-27 (`ecc9980`)
 - **Type:** change to the package itself (self-extension)
 - **This pull request delivers:** the whole plan, issue 3
-- **State:** one point is open before the merge, see "Audit findings"
+- **State:** all tasks complete; ready for final review
 
 The change was contributed from outside. This document was written by the maintainers from the
 code, the pull request and their own checks.
@@ -24,7 +24,8 @@ Done means:
 - [x] The step from a local model to a cloud model works: program, provider and model change
       together.
 - [x] A wrong model tag or a missing value stops the loop at the start, with a message.
-- [ ] **Every model name that works without this change still works.** Open, see below.
+- [x] **Every model name that works without this change still works.** Fixed: unknown IDs
+      pass through to the configured runtime, refusing only known cross-runtime mismatches.
 
 Not part of this plan: choosing a model automatically, and new settings in the environment or
 in `config.env`.
@@ -63,11 +64,12 @@ in `config.env`.
       `codex`, and compare the model of each try.
 - [x] **5. Answer the review.** `ff235a0`, `ecc9980`.
       *Check:* the eight points below, each tried again by the maintainers.
-- [ ] **6. Keep every model name that works today.**
-      *Check:* a test that starts the preview with `AGENTWARE_MODEL` set to `fable`, to
-      `opusplan` and to a name of a gateway, and finds it unchanged in the command.
-- [ ] **7. Say it in the documents.** `docs/loop.md`, `docs/GUIDE.md` and `CHANGELOG.md` do not
-      name the flags and the tag yet.
+- [x] **6. Keep every model name that works today.**
+      *Check:* `test_unknown_and_alias_models_pass_through_in_dryrun` verifies `fable`,
+      `opusplan`, `best`, `glm-4.6`, and a Bedrock inference profile ARN pass through to
+      `claude` unchanged in `--dry-run`.
+- [x] **7. Say it in the documents.** Updated `docs/loop.md`, `docs/GUIDE.md`, and
+      `CHANGELOG.md` with the five flags, `[model: <id>]` prefix tag, and escalation rules.
 
 All tests of tasks 1 to 4 are in `tests/integration/test_loop_model_routing.py`.
 

@@ -108,8 +108,15 @@ _is_openai_cloud_model_name() {
   esac
 }
 
+_is_local_oss_model_name() {
+  case "$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')" in
+    gpt-oss-*) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
 # _apply_model_spec <spec> <default-cli> <default-local>
-# Resolve CLI + local provider + model ID together into caller's R_CLI/R_LOCAL/R_MODEL.
+# Resolve CLI + local provider + model ID together; pass unknown IDs through unchanged.
 _apply_model_spec() {
   local spec="$1" def_cli="$2" def_local="$3"
   if [[ -z "$spec" ]]; then
@@ -130,12 +137,12 @@ _apply_model_spec() {
       fi ;;
   esac
   [[ -n "$R_MODEL" ]] || { echo "Error: empty model name in spec '$spec'." >&2; return 1; }
-  if [[ "$R_CLI" == codex && -z "$R_LOCAL" ]] && _is_claude_model_name "$R_MODEL"; then
-    echo "Error: Codex cloud cannot serve Claude model '$R_MODEL' (spec '$spec')." >&2; return 1
+  if [[ "$R_CLI" == codex && -z "$R_LOCAL" ]] && { _is_claude_model_name "$R_MODEL" || _is_local_oss_model_name "$R_MODEL"; }; then
+    echo "Error: Codex cloud cannot serve model '$R_MODEL' (spec '$spec')." >&2; return 1
   elif [[ "$R_CLI" == codex && -n "$R_LOCAL" ]] && { _is_claude_model_name "$R_MODEL" || _is_openai_cloud_model_name "$R_MODEL"; }; then
     echo "Error: local provider '$R_LOCAL' cannot serve cloud model '$R_MODEL' (spec '$spec')." >&2; return 1
-  elif [[ "$R_CLI" == claude ]] && ! _is_claude_model_name "$R_MODEL"; then
-    echo "Error: 'claude' runtime cannot serve non-Claude model '$R_MODEL' (use 'codex:' or 'codex/<provider>:')." >&2; return 1
+  elif [[ "$R_CLI" == claude ]] && { _is_openai_cloud_model_name "$R_MODEL" || _is_local_oss_model_name "$R_MODEL"; }; then
+    echo "Error: 'claude' runtime cannot serve '$R_MODEL' (belongs to codex / local OSS)." >&2; return 1
   fi
 }
 
