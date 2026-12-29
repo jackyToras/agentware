@@ -123,9 +123,9 @@ check_task_escalation() {
 
   local cur_spec="${ACTIVE_MAIN_MODEL:-$MAIN_MODEL}"
   local cur_axes="" fb_axes=""
-  if declare -F _apply_model_spec >/dev/null 2>&1; then
+  if declare -F resolve_role_axes >/dev/null 2>&1; then
     local R_CLI R_MODEL R_LOCAL
-    if _apply_model_spec "${cur_spec:-}" "$MAIN_CLI" "${MAIN_LOCAL:-}" 2>/dev/null; then
+    if resolve_role_axes main 2>/dev/null; then
       cur_axes="$R_CLI|$R_LOCAL|$R_MODEL"
     fi
     if _apply_model_spec "$FALLBACK_MODEL" "$MAIN_CLI" "${MAIN_LOCAL:-}" 2>/dev/null; then

@@ -99,7 +99,8 @@ tagged release yet, so everything shipped so far sits under `[Unreleased]`.
   optional `[model: <id>]` prefix tags on open `plan.md` tasks (`--main-model`
   wins), resolves runtime CLI/provider together with the model while passing
   unrecognised model IDs through unchanged, and upgrades stuck tasks once after
-  `N` iterations before resetting on the next task.
+  `N` iterations before resetting on the next task. A configured model keeps its
+  configured runtime, and a bad tag written during a run is logged, never fatal.
 
 ### Fixed
 

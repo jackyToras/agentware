@@ -101,10 +101,13 @@ profile**. Each phase resolves three axes from its own keys:
 - **Per-task `[model: <id>]` tags in `plan.md`.** Prefixing an open task directly
   after its number — e.g. `- ⬜ **1** [model: haiku] ...` — routes that task
   to `<id>` (supporting spaces, `@` versions, `[1m]` suffixes, and explicit
-  `claude:`, `codex:`, or `codex/<provider>:` prefixes; malformed prefix tags
-  fail startup rather than falling back silently). An explicit `--main-model`
+  `claude:`, `codex:`, or `codex/<provider>:` prefixes). A malformed tag fails
+  startup; one that is written while the loop runs is logged and that task uses
+  the default model, so it never stops a run. An explicit `--main-model`
   flag wins over `plan.md` tags for that run.
-- **CLI & provider resolution together.** Recognised Claude names (`haiku`,
+- **CLI & provider resolution together.** This applies to a model given for the run
+  (a flag, a tag, `--fallback-model`); a model from the configuration always goes
+  to its configured runtime unchanged. Recognised Claude names (`haiku`,
   `sonnet`, `opus`, `claude-*`, `*anthropic*`) switch to cloud `claude`, OpenAI
   cloud names switch to cloud `codex`, and unrecognised names (e.g. `fable`,
   `opusplan`, Bedrock ARNs, gateway IDs) pass straight through to the configured
@@ -119,7 +122,7 @@ profile**. Each phase resolves three axes from its own keys:
 - **Resolved ONCE at run start, immutable mid-loop.** The loop reads every
   phase's axes into bash vars before the first spawn — `run_agent` makes zero
   per-iteration config subprocess calls, and nothing the model emits can re-route
-  the run mid-flight.
+  the run mid-flight, except a `[model: <id>]` tag in `plan.md`.
 - **Codex `--oss` wiring.** When a phase's `LOCAL` knob is set, that phase's
   `codex` spawn appends `--oss --local-provider <PROVIDER>` (always explicit —
   never letting `--oss` silently fall back to Ollama).

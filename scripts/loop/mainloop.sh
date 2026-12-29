@@ -61,7 +61,7 @@ run_main_loop() {
   task_escalated=false
   ACTIVE_MAIN_MODEL=""
   if [[ -z "${CLI_MAIN_MODEL:-}" ]]; then
-    ACTIVE_MAIN_MODEL="$(current_task_model)" || exit 1
+    ACTIVE_MAIN_MODEL="$(task_model_or_default)"
   fi
 
   # Stage propagation (Task 7): main-loop spawns are attributed to loop-main.
@@ -89,10 +89,10 @@ run_main_loop() {
         noprogress_streak=0
         ACTIVE_MAIN_MODEL=""
         if [[ -z "${CLI_MAIN_MODEL:-}" ]]; then
-          ACTIVE_MAIN_MODEL="$(current_task_model)" || exit 1
+          ACTIVE_MAIN_MODEL="$(task_model_or_default)"
         fi
       elif [[ "$task_escalated" != true && -z "${CLI_MAIN_MODEL:-}" ]]; then
-        ACTIVE_MAIN_MODEL="$(current_task_model)" || exit 1
+        ACTIVE_MAIN_MODEL="$(task_model_or_default)"
       fi
       _eff_model="${ACTIVE_MAIN_MODEL:-$MAIN_MODEL}"
       [[ -n "${_eff_model:-}" ]] && log "Task ${active_task_id:-?} model: $_eff_model"

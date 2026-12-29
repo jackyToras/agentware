@@ -1,7 +1,7 @@
 # The loop: a model for each task, and a stronger one when a task gets stuck
 
 - **Plan:** `261224-model-per-task`
-- **Date:** 2026-12-24, state of 2026-12-27 (`ecc9980`)
+- **Date:** 2026-12-24, state of 2026-12-29
 - **Type:** change to the package itself (self-extension)
 - **This pull request delivers:** the whole plan, issue 3
 - **State:** all tasks complete; ready for final review
@@ -72,6 +72,11 @@ in `config.env`.
       `CHANGELOG.md` with the five flags, `[model: <id>]` prefix tag, and escalation rules.
 
 All tests of tasks 1 to 4 are in `tests/integration/test_loop_model_routing.py`.
+Those of task 8 are in `tests/integration/test_loop_modelspec.py`.
+
+- [x] **8. Two last edge cases, by the maintainers.** `modelspec.sh`, `spawn.sh`, `mainloop.sh`.
+      *Check:* `test_configured_model_keeps_its_configured_runtime` and
+      `test_tag_written_during_the_run_never_stops_the_loop`.
 
 ## Decisions
 
@@ -81,7 +86,8 @@ All tests of tasks 1 to 4 are in `tests/integration/test_loop_model_routing.py`.
 | `--main-model` beats the tag | The person who starts the run decides, not the plan |
 | `--escalate-after` may not be higher than `AGENTWARE_NOPROGRESS_LIMIT` | The loop would stop before the stronger model gets its turn |
 | Tries are counted for each task, also when files changed | A small model that keeps editing and failing is the case issue 3 is about |
-| A tag that cannot be read stops the loop | Falling back without a word would run a task on the wrong model |
+| A tag that cannot be read is refused at the start. In a running loop it is logged and the default model is used | The person is still there at the start. A started loop is trusted to finish |
+| A model from the configuration keeps its configured program | Behind a gateway `claude` can serve `gpt-5.5`, and `codex` can serve a Claude name |
 
 ## Audit findings
 
@@ -99,7 +105,7 @@ merged with `main` at `cb66d98`:
 | 7. The change in `mainloop.sh` had no test | Fixed. Without that change both new tests fail |
 | 8. Two tests depended on the machine | Fixed. They pass with team mode, Codex and a model set in the environment |
 
-**New on 2026-12-27, open, blocks the merge.** The loop refuses to start with model names that
+**New on 2026-12-27, fixed in `9d3ff3f`.** The loop refused to start with model names that
 work today, even when none of the new flags or tags is used. Each name was set as
 `AGENTWARE_MODEL`, with the preview (`--dry-run`):
 
@@ -121,6 +127,13 @@ name that is not known on as it is, and refuse only what surely belongs to anoth
 configuration, also when a tag or a model name chose another one. The command printed below it is
 right.
 
+**New on 2026-12-29, fixed by task 8.** A configured `gpt-5.5` with `claude` started `codex`, and
+`gpt-oss-120b` was refused at the start. A broken tag that an agent wrote during a run ended the
+loop. Now 26 combinations of program, provider and configured model give the same preview as `main`.
+
+**Behaviour change:** none without the new flags and tags, except one sentence for the planner and
+one log line for each step when a model is set. Approved by the owner on 2026-12-29.
+
 ## Test proof
 
 - **macOS:** the required GitHub job passed on `ecc9980` merged with `main` at `cb66d98`, all 21
@@ -141,8 +154,10 @@ right.
 - The first version changed only the model. Since the review, program and provider change too.
 - The first version gave a task a stronger model only when nothing at all had happened. Now it
   counts the tries.
-- An OpenAI or Claude name now also chooses the program, in the configuration too. Before, the
-  loop passed `opus` to `codex` when `codex` was set, and that could not work.
+- An OpenAI or Claude name chooses the program only when it is given for the run: by a flag, a
+  tag or `--fallback-model`. For a while it did so in the configuration too, and `gpt-5.5` with
+  `claude` started `codex`.
+- The rules for model names have a file of their own, `scripts/loop/modelspec.sh`.
 
 Left open on purpose:
 
