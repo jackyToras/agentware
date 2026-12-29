@@ -45,6 +45,13 @@ After that you never run onboarding again.
 > Your knowledge dir is pinned in `~/.agentware/config.env` (in your HOME, not the
 > package). Override per-shell anytime with `export AGENTWARE_KNOWLEDGE_DIR=...`.
 
+> **The end of an installation.** `scripts/agentware register-install` checks that
+> git, bash, jq and Claude Code or Codex are there and says "Installation
+> successful." It keeps a small record in `~/.agentware/install.json`: a random id,
+> the day, system, processor, version, Python version, which of the two agents is
+> installed, and how memfor was installed. No name, path or address. Look at it
+> with `scripts/agentware register-install --show`. It stays on your computer.
+
 ---
 
 ## The three commands (run from anywhere)
@@ -311,6 +318,82 @@ In team mode, every KB artifact carries an **author** handle for attribution:
   it). The EXECUTOR is resolved at runtime from the per-machine config and
   determines which profile overlay is injected. The LLM is told explicitly that
   author is provenance only and must never adopt the author's identity/paths.
+
+### Several teams in one repository (org mode)
+
+One shared knowledge base suits one team. When several teams share a repository,
+give each its own folder:
+
+```text
+<org-repo>/
+  teams/registry.json     who belongs to which team
+  teams/platform/         a full knowledge base, written by platform only
+  teams/payments/         a full knowledge base, written by payments only
+  shared/                 org-wide knowledge, written by named curators only
+  shared/OWNERS.md        the list of curators
+```
+
+It is self-hosted and experimental: a git repository you control, and no service.
+Nothing changes for a single-operator install, because every rule here is off until
+`AGENTWARE_ORG_ROOT` is set.
+
+**Set up the first team.** Clone an empty private repository, then:
+
+```bash
+scripts/agentware config --set-org-root ~/org-kb   # the clone
+scripts/agentware config --unset-knowledge-dir     # a personal knowledge dir would win over the team
+scripts/agentware team create --name platform      # makes teams/platform/ and adds you to it
+
+git -C ~/org-kb add teams                          # the first commit is made by hand
+git -C ~/org-kb commit -m "chore(kb): start the team knowledge base"
+git -C ~/org-kb push -u origin HEAD
+```
+
+**Join a team.** Each teammate clones the same repository, then:
+
+```bash
+scripts/agentware config --set-org-root ~/org-kb
+scripts/agentware config --unset-knowledge-dir
+scripts/agentware team list
+scripts/agentware team register --name platform
+```
+
+`team create` and `team register` edit `teams/registry.json`, which sits outside
+every team folder, so the automatic commit leaves it alone. Commit and push that
+file yourself. The first agent session in a team folder runs onboarding; when it
+asks where the knowledge base lives, give it the team folder that
+`scripts/agentware config --knowledge-dir-only` prints.
+
+After that, `learn`, `recall` and the loop work as usual, inside the team folder:
+
+| What you get | How it works |
+|---|---|
+| Provenance | Every entry records its `author`, `origin` and `team` |
+| Teams keep to their own folder | `kb-git commit` skips any path outside the caller's team, and says so |
+| Curated shared space | Writing to `shared/` needs `--to-shared` and a handle listed in `shared/OWNERS.md` |
+| A check on the whole repository | `scripts/agentware org lint` |
+| Loop outcomes across teams | `scripts/agentware fleet issues` and `fleet impact` |
+
+**Shared knowledge.** A curator writes it by pointing one command at the folder,
+then commits it by hand. Anyone can recall from it the same way, with `--scope shared`:
+
+```bash
+AGENTWARE_KNOWLEDGE_DIR=~/org-kb/shared scripts/agentware learn --to-shared \
+  --topic code-review --summary "Two reviewers on payments code" \
+  --tags review --content "Payments code needs two reviewers."
+
+AGENTWARE_KNOWLEDGE_DIR=~/org-kb/shared scripts/agentware recall --scope shared "payments review"
+```
+
+**Limits today**
+
+- `recall` searches one folder at a time. Run from a team folder, `--include-shared`,
+  `--scope shared` and `--team <other>` are accepted but find nothing in the other
+  folders, because each folder has its own index.
+- The write rules prevent mistakes; they are not access control. Handles are
+  self-declared, and anyone who can push to the repository can change any file. Use
+  your git host's permissions and reviews to enforce them.
+- Synced content is not signed yet, so share a repository only with people you trust.
 
 ---
 
@@ -679,7 +762,9 @@ scripts/agentware dream --uninstall-schedule          # remove it (idempotent)
 
 On macOS this writes a `LaunchAgent` plist to
 `~/Library/LaunchAgents/com.agentware.dream.plist`; elsewhere it writes a crontab
-fragment to `~/.agentware/dream.cron` and installs it. **Manual setup** on an
+fragment to `~/.agentware/dream.cron` and installs it. On Windows, where
+memfor does not support scheduling yet, and on a Linux without a `crontab` command,
+it refuses with exit code 2 and writes nothing. **Manual setup** on an
 unsupported platform: schedule any task runner to invoke
 `nice -n 10 <repo>/scripts/agentware dream` at your chosen time — the command is
 self-contained and non-interactive. To disable entirely:
@@ -738,7 +823,8 @@ authorized R-GIT-02 exception), re-smokes to confirm restoration, and
 `logs/tick-scheduler.log`) dispatches a job-agnostic registry. The updater is the
 first job — it due-gates in-band (~6h since last check, wall-clock so a slept
 machine self-corrects), holds a single-writer lock distinct from `dream.lock`, and
-**defers while a loop session is active** so an apply never lands mid-loop.
+**defers while a loop session is active** so an apply never lands mid-loop. As with
+dream, the install needs launchd or `crontab`, so it refuses on Windows for now.
 
 ```bash
 scripts/agentware config --set-updater on      # opt-in (default OFF; a runtime kill switch)
@@ -955,7 +1041,7 @@ day-to-day work can never silently alter the orchestrator.
   (they skip permissions), or approve the one-time folder-trust prompt.
 - **Hooks/logging not running** — make sure you launched Claude Code from the
   package directory (the aliases handle this) and that `jq` + `python3` are on
-  your PATH. Under **OpenAI Codex** there are no `.claude/*` hooks; the loop
+  your PATH (on Windows, `python` or `py` will do). Under **OpenAI Codex** there are no `.claude/*` hooks; the loop
   reconstructs the same log sinks by piping `codex exec --json` through
   `scripts/hooks/codex-stream.py` (see [docs/loop.md](loop.md#runtime-adapter-claude-code--openai-codex)).
 

@@ -21,6 +21,9 @@ tagged release yet, so everything shipped so far sits under `[Unreleased]`.
   keeps its rules; later commits are graded by a `contributions` arm that allows
   other authors and merges and still refuses unpublishable addresses, attribution
   trailers, bad dates and junk subjects.
+- **The object-store gate accepts unmerged topic branches.** A local branch built
+  on the whole published series may have any author with a publishable address;
+  a branch holding older or superseded history is still refused.
 - **Commit dates are compared as instants**, not as text, so a commit authored
   east of UTC and merged by the forge in UTC is not "committed before authored".
 - **The loop-index performance guard counts filesystem operations** instead of
@@ -28,6 +31,12 @@ tagged release yet, so everything shipped so far sits under `[Unreleased]`.
 
 ### Added
 
+- **An installation ends with a clear word.** `agentware register-install` is the
+  last step of the onboarding. It checks that git, bash, jq and Claude Code or
+  Codex are there, saves a small record of the installation on this computer and
+  says "Installation successful." or what is missing.
+- **Team setup is documented.** The README and `docs/GUIDE.md` now cover org mode:
+  per-team folders, joining, the curated shared space, and its current limits.
 - **A layered, stdlib-only package.** All domain code moved out of a single
   entrypoint into `scripts/agentware_lib/`, a package whose layers import
   strictly downward (`core → knowledge → retrieval → ops → features → cli`).
@@ -94,6 +103,84 @@ tagged release yet, so everything shipped so far sits under `[Unreleased]`.
 
 ### Fixed
 
+- **Installing a schedule reported success where nothing could run it.** On Windows,
+  and on a Linux without `crontab`, `dream --install-schedule` and
+  `tick --install-schedule` wrote a file that nothing reads and said "installed".
+  They now refuse with exit code 2 and write nothing. memfor does not support
+  scheduling on Windows yet, and onboarding no longer offers it there.
+- **`jq` put Windows line endings into the logs.** `jq.exe` ends every line with a
+  carriage return, which reached `logs/metrics.jsonl` and `live.jsonl`. The hooks
+  and the loop now ask it for plain ones, which needs jq 1.7 or newer; an older jq
+  works as before.
+- **The test suite now runs on Windows.** Most failures were tests that assumed
+  Linux or macOS. They also uncovered backslash paths in three places: the periodic
+  checkup counted its own reports as new work, and the personal-data scan, the
+  shared-folder check and the skill lockfile named files differently per platform.
+  Some tests replaced the operator's own settings file; they no longer touch it.
+  `.gitattributes` keeps every checkout on LF line endings.
+- **Merge checks could not run on Windows.** `fanout merge-queue` and `graph run`
+  gave their checks to `cmd.exe`, so every merge stopped there. They now run in
+  Git's bash. The Codex log writer also ignored the configured knowledge folder.
+- **The loop refused a plan with two or more target folders on Windows.** It read
+  the list the CLI prints with Windows line endings, and reported folders that
+  exist as missing. The CLI now ends every line it prints with a bare LF.
+- **Agents changing one plan at the same time.** On every platform, two agents
+  editing a plan or a plan graph at once could each drop the other's edit, and both
+  could be told they had claimed the same plan. These commands now take turns.
+- **The guard on agentware's own files missed Windows paths.** A machine-written
+  plan or a captured preference that named `scripts\agentware` or `C:\...` inside
+  the package was let through; it is now refused like `scripts/agentware`.
+- **Windows paths and processes.** `plan lint` rejected a target such as
+  `C:\code\app`; a skill added from a checkout with Windows line endings was dropped
+  by the next `index rebuild`, and its index path held backslashes; the check for
+  personal data missed a Windows home folder inside JSON; a timed-out git command
+  crashed instead of being stopped; and the update smoke test and the review gate
+  chain could not start the CLI.
+- **Text went wrong on Windows.** `recall` and `query` crashed when a result held a
+  symbol such as an arrow or a check mark, text piped into `learn --content -` was
+  saved garbled if it was not plain English, session transcripts came out empty,
+  and `relate` refused every entry saved there because of its line endings. Input
+  and output are now UTF-8, and files are written with LF, on every platform.
+- **Teammates joining at once could drop each other.** `team create` and
+  `team register` updated the member list without a lock, on every platform, so
+  concurrent joins all reported success and some were lost. The lock is kept in
+  `~/.agentware/locks`, so the shared repository stays clean.
+- **Saving a plan, link, skill record or search cache failed on Windows** if another
+  program had the file open at that moment. These saves now wait for it, as the
+  index already did.
+- **Four more locks did nothing on Windows.** The preference queue crashed there
+  on every use, skill sync and updater state could lose concurrent updates, and
+  the dream and updater lock could crash checking whether its holder was alive, or
+  take a live holder for a dead one. All four now use the same Windows lock as the
+  index.
+- **Concurrent saves lost entries on Windows.** The index lock needed `fcntl`,
+  which Windows lacks, so two processes saving at once could each report success
+  while one entry never reached `index.json`. The lock now uses `msvcrt` there. A
+  replace refused because a reader has the index open is retried, as is a read
+  refused during a replace, and a save that still fails removes its entry file so
+  it can be run again. Run
+  `agentware index rebuild` to recover entries lost earlier.
+- **agentware did not start on Windows without a `python3` command.** The standard
+  Python installer provides `python` and `py` only, and Windows' own `python3` is a
+  Microsoft Store placeholder. `scripts/agentware`, the hooks and the loop now use
+  whichever Python 3 actually runs there. macOS and Linux still run `python3`.
+- **Onboarding wrote shortcuts that needed `python3`.** `PLAN_AW` and `WORK_AW`
+  also said "no project resolved" everywhere, because they parsed plain text as
+  JSON. They now need no Python and name the project. To
+  replace shortcuts you already have, delete the `# >>> agentware aliases >>>`
+  block from your shell startup file and repeat onboarding step 7c.
+- **Onboarding checks Git, Python, the runtime and `jq` first.** The loop needs
+  `jq`, which Git for Windows does not include. If Claude Code is installed but
+  not on PATH, onboarding says so and offers the line that fixes it.
+- **Missing prerequisites were silent.** Session start now warns when Python does
+  not work, or when the configured knowledge folder is missing or its logs cannot
+  be written, and `agentware.sh` stops before a run it could not check.
+- **Hooks lost the knowledge base on Windows (Git Bash).** `init` stores a
+  `C:\...` path, which `scripts/aw-knowledge-dir` read as relative, so hooks
+  wrote to a stray `C:` folder in the working directory and never saw the
+  `.initialized` sentinel. Drive, UNC and `~\` paths now resolve to the same
+  directory as the Python resolver, in older Git for Windows (which calls itself
+  `msys`) and newer (`cygwin`). POSIX resolution is unchanged.
 - **Three documented structural checkers could not fail.**
   `python3 tests/_ceiling_gate.py` and `python3 tests/_modularity_rules.py` had
   no `__main__` dispatch, so running either imported a module and exited 0;
@@ -103,6 +190,13 @@ tagged release yet, so everything shipped so far sits under `[Unreleased]`.
   verdict and exits non-zero on a finding, and a gate arm proves each goes red on
   a planted defect. (The invariants themselves were never unguarded — the gates
   tier enforced them throughout; it was the command-line form that was vacuous.)
+- **The review step could not start on a medium-sized change on Windows.** A review
+  text between about 32,000 and 65,536 characters was too long for a Windows command
+  line, so every reviewer failed and the run was blocked. Such a text now goes through
+  standard input. A command that is too long is also no longer reported as "agent not
+  found". The time limit for a reviewer now also holds on Windows when the reviewer never
+  reads a text sent that way; before, the review step waited for as long as it lived.
+  macOS and Linux are unchanged.
 
 ### Changed
 

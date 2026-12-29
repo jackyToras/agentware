@@ -82,9 +82,9 @@ modules import it, i.e. what a change here ripples into).
 
 <!-- BEGIN GENERATED: module-map (python3 tests/_doc_sync.py --write) -->
 
-_210 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in the [router table](../scripts/agentware_lib/README.md) beside it._
+_212 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in the [router table](../scripts/agentware_lib/README.md) beside it._
 
-#### `core/` — 20 modules
+#### `core/` — 21 modules
 
 | Module | Owning test | Fan-in |
 |--------|-------------|--------|
@@ -94,14 +94,15 @@ _210 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.core.config.configvalidate` | `tests/unit/core/test_configvalidate.py` | 1 |
 | `agentware_lib.core.config.configwrite` | `tests/unit/core/test_configwrite.py` | 0 |
 | `agentware_lib.core.config.orgresolve` | `tests/unit/core/test_orgresolve.py` | 0 |
-| `agentware_lib.core.dates` | `tests/unit/core/test_dates.py` | 55 |
+| `agentware_lib.core.dates` | `tests/unit/core/test_dates.py` | 56 |
 | `agentware_lib.core.embedderapi` | `tests/unit/core/test_embedderapi.py` | 1 |
+| `agentware_lib.core.filelock` | `tests/unit/core/test_filelock.py` | 13 |
 | `agentware_lib.core.frontmatter` | `tests/unit/core/test_frontmatter.py` | 32 |
-| `agentware_lib.core.gitio` | `tests/unit/core/test_gitio.py` | 28 |
+| `agentware_lib.core.gitio` | `tests/unit/core/test_gitio.py` | 29 |
 | `agentware_lib.core.kblayout` | `tests/unit/core/test_kblayout.py` | 16 |
 | `agentware_lib.core.orgidentity` | `tests/unit/core/test_orgidentity.py` | 2 |
 | `agentware_lib.core.orgkeys` | `tests/unit/core/test_orgkeys.py` | 12 |
-| `agentware_lib.core.paths` | `tests/unit/core/test_paths.py` | 40 |
+| `agentware_lib.core.paths` | `tests/unit/core/test_paths.py` | 41 |
 | `agentware_lib.core.pkgchannel` | `tests/unit/core/test_pkgchannel.py` | 6 |
 | `agentware_lib.core.pkghome` | `tests/unit/core/test_pkghome.py` | 10 |
 | `agentware_lib.core.pkgstate` | `tests/unit/core/test_pkgstate.py` | 6 |
@@ -241,7 +242,7 @@ _210 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.ops.templaterefresh` | `tests/unit/ops/test_templaterefresh.py` | 1 |
 | `agentware_lib.ops.tickcmd` | `tests/unit/ops/test_tickcmd.py` | 0 |
 
-#### `features/` — 70 modules
+#### `features/` — 71 modules
 
 | Module | Owning test | Fan-in |
 |--------|-------------|--------|
@@ -294,9 +295,10 @@ _210 modules. Generated from `catalog/modules.json`; the `Owns:` column lives in
 | `agentware_lib.features.graphdag.graphstate` | `tests/unit/features/test_graphstate.py` | 3 |
 | `agentware_lib.features.graphdag.graphtopo` | `tests/unit/features/test_graphtopo.py` | 3 |
 | `agentware_lib.features.indexcmd` | `tests/unit/features/test_indexcmd.py` | 1 |
+| `agentware_lib.features.installrecord` | `tests/unit/features/test_installrecord.py` | 0 |
 | `agentware_lib.features.mcp` | `tests/unit/features/test_mcp.py` | 0 |
 | `agentware_lib.features.migratecmd` | `tests/unit/features/test_migratecmd.py` | 3 |
-| `agentware_lib.features.pkgapply` | `tests/unit/features/test_pkgapply.py` | 5 |
+| `agentware_lib.features.pkgapply` | `tests/unit/features/test_pkgapply.py` | 6 |
 | `agentware_lib.features.pkgreconcile` | `tests/unit/features/test_pkgreconcile.py` | 2 |
 | `agentware_lib.features.pkgupdater` | `tests/unit/features/test_pkgupdater.py` | 7 |
 | `agentware_lib.features.planbackfill` | `tests/unit/features/test_planbackfill.py` | 1 |
@@ -713,7 +715,7 @@ that a mutation reddens it — a gate that cannot be made to fail proves nothing
 | `agentware scaffold check` | The five wiring questions at once, from a clone, with no test runner: manifest entry, declared-verb/manifest agreement, mirrored owning test, a parity row per verb, a router row per module. | `scripts/agentware scaffold check` |
 | `tests/gates/test_ci_workflow.py` | CI runs the entrypoint and nothing else (no gate command may live in the YAML); every gate the plan names is a declared stage; and every stage is **effective** — its checker has a real `__main__` dispatch and goes red on a planted defect. | `python3 tests/_ci_gate.py --list` |
 | `tests/e2e/test_ci_bootstrap.py` | A fresh clone, from a directory asserted empty, reaches a working state with one documented command and no install step. | `python3 tests/_bootstrap_gate.py --from-empty` |
-| `tests/gates/test_portability_store.py` | The OBJECT STORE gained only locally authored commits: every commit beyond the base ref, classified by the weakest `git push` that could publish it (`branch` / `pushable` / `mirror_only` / `unreachable`) and checked against the identity anchored at the base ref's author. Reachability is not publishability — a range walk stops at the branch, a store keeps every abandoned rewrite and fetched tip, and `push --all` publishes by *ref*. | `python3 tests/_portability_store.py --census` |
+| `tests/gates/test_portability_store.py` | The OBJECT STORE gained only locally authored commits: every commit beyond the base ref, classified by the weakest `git push` that could publish it (`branch` / `pushable` / `mirror_only` / `unreachable`) and checked against the identity anchored at the base ref's author; a topic branch built on the whole published series may have other authors, with publishable addresses. Reachability is not publishability — a range walk stops at the branch, a store keeps every abandoned rewrite and fetched tip, and `push --all` publishes by *ref*. | `python3 tests/_portability_store.py --census` |
 | `tests/gates/test_neutrality_redact.py` | The WRITE side of the portability gate: every node id and every captured output tail is neutralised before a generator commits it, through the same needle set the scan grades the tree by — so a capture frozen at a pinned head can never carry a token no later wave can clear. | `python3 tests/_neutrality_redact.py` |
 | `tests/gates/test_commit_contributions.py` | What was merged AFTER the published series: any author and two-parent merges are legal; a machine address, an attribution trailer, a future or inverted date, a junk subject or a rewritten series is not. | `python3 tests/_commit_series.py --arm contributions` |
 | `tests/gates/test_commit_series.py` | The published SERIES (pinned at both ends) is publishable: one operator identity across author, committer and every trailer; every date inside the declared window and never committed-before-authored; every subject an engineering change; the series linear and never shorter than its floor. The portability gate scans the commit range for vendor *tokens* — this scans its *shape*. | `python3 tests/_commit_series.py` |

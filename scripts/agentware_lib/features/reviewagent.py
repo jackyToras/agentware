@@ -35,12 +35,14 @@ Fan-in: 1 at landing (ops.checkup); grows to the `review` verb at its port
 The bodies are a PURE MOVE from the monolith -- byte-identical, comments and all.
 """
 
+import contextlib
 import errno
 import json
 import os
 import re
 import subprocess
 import sys
+import tempfile
 import time
 
 import agentware_lib.core.config as config
@@ -132,9 +134,51 @@ _REVIEW_TIMEOUT_BREAKER = {"tripped": False}
 # is therefore delivered via STDIN instead (`claude -p` reads the prompt from
 # stdin when no positional prompt is given — the standard
 # `cat prompt | claude -p` shape), which has no argv size limit. 64KiB sits
-# safely below every platform cap while leaving typical prompts on the
+# safely below the macOS and Linux caps while leaving typical prompts on the
 # argv path every existing fake-CLI dispatcher reads (`${!#}`).
 REVIEW_PROMPT_ARGV_MAX = 65536
+
+
+# Windows allows 32,767 characters for the WHOLE command line, and quoting can
+# double a prompt (`"` becomes `\"`): 2 x 15,000 plus the rest of the command
+# stays below that even when every character is escaped.
+REVIEW_PROMPT_ARGV_MAX_WINDOWS = 15000
+
+
+def _review_prompt_argv_max(os_name=None):
+    """The longest prompt, in UTF-8 bytes, that may ride argv on `os_name`
+    (default: this platform). Anything longer is delivered on stdin."""
+    if (os_name or os.name) == "nt":
+        return REVIEW_PROMPT_ARGV_MAX_WINDOWS
+    return REVIEW_PROMPT_ARGV_MAX
+
+
+@contextlib.contextmanager
+def _review_stdin(stdin_data):
+    """Yield the `subprocess.run` arguments that give the child its stdin.
+
+    A prompt is encoded with errors='replace', so an unpaired surrogate can
+    never crash the encode; NUL bytes are legal here. On Windows it is handed
+    over as a temporary FILE: there `communicate()` writes `input` to the pipe
+    BEFORE it looks at the deadline, so a child that never reads its prompt
+    would stall the gate for as long as it lives. Elsewhere the deadline covers
+    the write. A prompt that cannot be stored raises ValueError, which
+    `_review_spawn_once` reports as unspawnable, never as a missing agent."""
+    if stdin_data is None:
+        yield {"stdin": subprocess.DEVNULL}
+        return
+    data = str(stdin_data).encode("utf-8", "replace")
+    if os.name != "nt":
+        yield {"input": data}
+        return
+    try:
+        handle = tempfile.TemporaryFile()
+        handle.write(data)
+        handle.seek(0)
+    except OSError as exc:
+        raise ValueError("no temporary file for the prompt: %s" % exc) from exc
+    with handle:
+        yield {"stdin": handle}
 
 
 def _review_spawn_once(cmd, env, cwd, timeout, stdin_data=None):
@@ -144,12 +188,14 @@ def _review_spawn_once(cmd, env, cwd, timeout, stdin_data=None):
 
     `stdin_data` (keyword-defaulted — every existing 4-positional stub stays
     valid) carries an OVERSIZE prompt the wrapper routed OFF argv (ARG_MAX
-    containment, see REVIEW_PROMPT_ARGV_MAX): when set, it is piped to the
-    child's stdin as UTF-8 bytes (errors='replace') instead of stdin=DEVNULL.
+    containment, see _review_prompt_argv_max): when set, `_review_stdin` puts
+    it on the child's stdin as UTF-8 bytes instead of stdin=DEVNULL.
     An OSError whose errno is E2BIG (argv+env exceed the OS ARG_MAX — still
     reachable via a huge environment) is classified as an UNSPAWNABLE command
     naming ARG_MAX, so the diagnostic taxonomy can never mislabel it
-    '<role> agent not found' (a missing-binary misdirection).
+    '<role> agent not found' (a missing-binary misdirection). Windows reports
+    the same fault as FileNotFoundError with winerror 206; it is classified
+    alike, naming the command line's length limit.
 
     Returns a structured dict so the wrapper can classify the outcome instead
     of discarding it:
@@ -188,21 +234,14 @@ def _review_spawn_once(cmd, env, cwd, timeout, stdin_data=None):
               "stderr_transient": False, "timed_out": False, "oserror": None,
               "duration": 0.0}
     cmd = [str(c).replace("\x00", "�") for c in cmd]
-    if stdin_data is None:
-        stdin_kwargs = {"stdin": subprocess.DEVNULL}
-    else:
-        # Oversize-prompt delivery: bytes-encoded here (errors='replace' —
-        # the same tolerant policy as every other decode/encode on this seam)
-        # so an unpaired surrogate can never crash the encode. NUL bytes are
-        # legal on a pipe, so no argv-style sanitization is needed.
-        stdin_kwargs = {"input": str(stdin_data).encode("utf-8", "replace")}
     start = time.monotonic()
     try:
-        proc = subprocess.run(
-            cmd, cwd=cwd,
-            stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-            env=env,
-            timeout=timeout, **stdin_kwargs)
+        with _review_stdin(stdin_data) as stdin_kwargs:
+            proc = subprocess.run(
+                cmd, cwd=cwd,
+                stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                env=env,
+                timeout=timeout, **stdin_kwargs)
     except ValueError as exc:
         # Unspawnable argv/env (embedded NUL etc.) — the process never ran.
         # TERMINAL (no retry): retrying an identical unspawnable command can
@@ -232,6 +271,11 @@ def _review_spawn_once(cmd, env, cwd, timeout, stdin_data=None):
             # ENVIRONMENT can still trip E2BIG.)
             msg = ("unspawnable command: argv+env exceed the OS ARG_MAX "
                    "(prompt/diff too large for argv): %s" % msg)
+        elif getattr(exc, "winerror", None) == 206:
+            # ERROR_FILENAME_EXCED_RANGE: errno says ENOENT, but the program
+            # is there and the command is too long.
+            msg = ("unspawnable command: the command line exceeds the "
+                   "Windows length limit (32,767 characters): %s" % msg)
         result["oserror"] = msg
         result["duration"] = time.monotonic() - start
         return result
@@ -375,13 +419,13 @@ def _review_build_invocation(cfg, persona, prompt):
     """Build (argv, stdin_data, env) for one agent invocation.
 
     ARG_MAX containment: a prompt whose UTF-8 byte length exceeds
-    REVIEW_PROMPT_ARGV_MAX would fail PRE-FORK with OSError E2BIG on every
-    attempt — terminal, unretryable, and it would hard-block the gate for a
-    legitimately-large diff. Such a prompt is delivered on the child's STDIN
-    instead (`claude -p` reads the prompt from stdin when no positional prompt is
-    given). Smaller prompts keep the exact run_agent-mirror argv shape every
-    existing fake-CLI dispatcher reads (`${!#}`), so the containment is invisible
-    to them.
+    `_review_prompt_argv_max()` could fail PRE-FORK with OSError (E2BIG, or
+    winerror 206 on Windows) on every attempt — terminal, unretryable, and it
+    would hard-block the gate for a legitimately-large diff. Such a prompt is
+    delivered on the child's STDIN instead (`claude -p` reads the prompt from
+    stdin when no positional prompt is given). Smaller prompts keep the exact
+    run_agent-mirror argv shape every existing fake-CLI dispatcher reads
+    (`${!#}`), so the containment is invisible to them.
 
     The environment is pinned non-interactive (CI, npm_config_yes,
     HOMEBREW_NO_AUTO_UPDATE) because a child that stops to ask a question is
@@ -394,7 +438,7 @@ def _review_build_invocation(cfg, persona, prompt):
         cmd += ["--model", str(model)]
     prompt = "" if prompt is None else str(prompt)
     stdin_data = None
-    if len(prompt.encode("utf-8", "replace")) > REVIEW_PROMPT_ARGV_MAX:
+    if len(prompt.encode("utf-8", "replace")) > _review_prompt_argv_max():
         stdin_data = prompt
     else:
         cmd += [prompt]
@@ -518,6 +562,7 @@ def _review_invoke_agent(role, persona, prompt, cfg, timeout=None, cwd=None,
 _EXPORTS = [
     "REVIEW_AGENT_TIMEOUT",
     "REVIEW_PROMPT_ARGV_MAX",
+    "REVIEW_PROMPT_ARGV_MAX_WINDOWS",
     "REVIEW_REVIEWER_PERSONA",
     "REVIEW_SLEEP",
     "REVIEW_SLOW_FAILURE_FRACTION",
@@ -526,6 +571,7 @@ _EXPORTS = [
     "REVIEW_SPAWN_TIMEOUT_RETRIES",
     "REVIEW_TRANSIENT_STDERR_RE",
     "_REVIEW_TIMEOUT_BREAKER",
+    "_review_prompt_argv_max",
     "_review_is_transient_failure",
     "_review_is_deadline_class",
     "_review_spawn_diagnostic",

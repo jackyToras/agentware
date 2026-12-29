@@ -7,6 +7,7 @@ shared header.
 from tests.unit.features._dream_support import (  # noqa: F401
     _GuardedEnv, _steps_mod, build_synthetic_kb, io, json, load_cli, os,
     run_cli, shutil, tempfile, unittest)
+from tests.unit.ops.test_tick_schedule import NO_CRON, schedule_host
 
 
 class DreamSchedulerTests(unittest.TestCase, _GuardedEnv):
@@ -20,7 +21,7 @@ class DreamSchedulerTests(unittest.TestCase, _GuardedEnv):
         build_synthetic_kb(self.kdir)
         self.home = tempfile.mkdtemp(prefix="agentware-dream-home-")
         self.addCleanup(shutil.rmtree, self.home, True)
-        os.environ["HOME"] = self.home
+        os.environ["HOME"] = os.environ["USERPROFILE"] = self.home
         os.environ["AGENTWARE_DREAM"] = "1"
         os.environ["AGENTWARE_DREAM_SCHEDULE"] = "03:30"
         # HOME_CONFIG/CONFIG_PATHS are frozen at import (expanduser at load time),
@@ -71,6 +72,38 @@ class DreamSchedulerTests(unittest.TestCase, _GuardedEnv):
         code, _out, err = run_cli(["dream", "--install-schedule"], self.kdir)
         self.assertEqual(code, 2)
         self.assertIn("OFF", err)
+
+    def test_install_needs_crontab_where_cron_is_the_scheduler(self):
+        def tree():
+            return list(os.walk(self.home)) + list(os.walk(self.kdir))
+
+        install = ["dream", "--install-schedule"]
+        before = tree()
+        for platform, found in NO_CRON:
+            for argv in (install, install + ["--format", "json"]):
+                with self.subTest(platform=platform, found=found, argv=argv), \
+                        schedule_host(platform, crontab=found) as ran:
+                    code, out, err = run_cli(argv, self.kdir)
+                    self.assertEqual((code, out, ran), (2, "", []))
+                    self.assertIn("on Windows" if platform == "win32" else "crontab", err)
+                    self.assertEqual(err.count("\n"), 1, err)
+                    self.assertNotIn("installed", err)
+                    self.assertEqual(tree(), before)
+        with schedule_host("linux", crontab="/usr/bin/crontab") as ran:
+            code, out, err = run_cli(install, self.kdir)
+        self.assertEqual((code, err), (0, ""))
+        self.assertIn("installed (cron)", out)
+        with open(os.path.join(self.home, ".agentware", "dream.cron"), "rb") as f:
+            line = f.read()
+        self.assertEqual(ran, [(["crontab", "-l"], None),
+                               (["crontab", "-"], b"0 0 * * * other\n" + line)])
+        with schedule_host("darwin", crontab=None) as ran:   # launchd needs no crontab
+            code, out, err = run_cli(install, self.kdir)
+            plist = load_cli()._dream_launchd_plist_path()
+        self.assertEqual((code, err), (0, ""))
+        self.assertIn("installed (launchd)", out)
+        self.assertTrue(os.path.isfile(plist))
+        self.assertEqual(ran, [(["launchctl", "load", "-w", plist], None)])
 
     def test_uninstall_idempotent(self):
         run_cli(["dream", "--install-schedule"], self.kdir)
@@ -284,8 +317,20 @@ class GuardedEnvLeavesNothingBehindTest(unittest.TestCase):
         would still match. What cannot be faked is that the restored config
         directory still exists -- the guard `rmtree`s its own temp dir, so a
         restored path under it is provably dead.
+
+        The starting config lives in a folder this test creates: a fresh home has
+        no `~/.agentware`, which would look just like a deleted one.
         """
         mod = load_cli()
+        home = tempfile.mkdtemp(prefix="agentware-dream-owner-")
+        self.addCleanup(shutil.rmtree, home, True)
+        saved = (mod.HOME_CONFIG, mod.CONFIG_PATHS)
+
+        def _restore():
+            mod.HOME_CONFIG, mod.CONFIG_PATHS = saved
+        self.addCleanup(_restore)
+        cfg = os.path.join(home, "config.env")
+        mod.HOME_CONFIG, mod.CONFIG_PATHS = cfg, (cfg,)
         self._run_one("test_install_requires_dream_on")
         self.assertTrue(os.path.isdir(os.path.dirname(mod.HOME_CONFIG)),
                         "HOME_CONFIG restored to a deleted directory: %s"

@@ -49,6 +49,35 @@ back to the user during onboarding so they know agentware is extensible from day
 
 Run these in order. Don't skip. The whole thing should take ~5–15 minutes.
 
+### Step 0 — Check the prerequisites
+
+Run these before asking the user anything, so a missing tool is found now and not
+halfway through. On Windows, use Git Bash.
+
+```bash
+git --version
+scripts/hooks/python.sh --version      # the Python 3 agentware will use
+command -v claude || command -v codex  # at least one runtime
+command -v jq                          # needed only by ./agentware.sh
+```
+
+- **All four answer** → say nothing about it and go to Step 1.
+- **Python fails** → stop. It prints how to install Python; NEVER continue
+  without it. A missing `python3` command alone is fine on Windows: `python` or
+  `py` is used instead.
+- **Git is missing** → tell the user how to install it.
+- **Neither runtime answers** → check `ls ~/.local/bin/claude*` before calling
+  Claude Code missing: its Windows installer can leave that folder off PATH. If
+  it is there, the shortcuts and the loop still cannot find it, so offer to add
+  this line to `~/.bashrc` (`~/.zshrc` for zsh):
+  `export PATH="$HOME/.local/bin:$PATH"`. Otherwise tell the user what to install.
+- **Only `jq` is missing** → onboarding can go on, but say that the loop will not
+  start until it is installed (`brew install jq`, `sudo apt install jq`, or on
+  Windows `winget install -e --id jqlang.jq`).
+
+Ask before installing anything, then have the user open a new terminal and run
+these checks again.
+
 ### Step 1 — Welcome and explain
 
 Tell the user what agentware is, in plain language:
@@ -248,7 +277,7 @@ the failure and move on.
 - Common workspace locations: `ls -la ~/workspace 2>/dev/null`,
   `ls -la ~/code 2>/dev/null`, `ls -la ~/projects 2>/dev/null`.
 - Toolchain detection (best-effort, ignore "command not found"):
-  `git --version`, `node --version`, `python3 --version`, `go version`,
+  `git --version`, `node --version`, `scripts/hooks/python.sh --version`, `go version`,
   `cargo --version`, `rustc --version`, `java -version`, `docker --version`,
   `gh --version`.
 - Project markers under `pwd`: `package.json`, `Cargo.toml`, `go.mod`,
@@ -594,12 +623,13 @@ answer. The setting resolves env → config → **default `deterministic` (Mode 
    mode):
    ```bash
    # (a) Install the PINNED optional dependency (operator-approved; R-DEP-02).
-   python3 -m pip install fastembed==0.8.0
+   # python.sh runs the same Python agentware uses (`python3` on macOS and Linux).
+   scripts/hooks/python.sh -m pip install fastembed==0.8.0
    # (b) Point SETTINGS_AW at the fastembed backend (+ optional model opt-up).
    scripts/agentware config --set-embedder agentware_embedder_fastembed
    # scripts/agentware config --set-embed-model BAAI/bge-base-en-v1.5   # optional opt-up
    # (c) Trigger the one-time model fetch + VERIFY it produces a vector.
-   PYTHONPATH=scripts python3 -c "import agentware_embedder_fastembed as b; v=b.get_embedder().embed(['probe'])[0]; print('embed dim', len(v))"
+   PYTHONPATH=scripts scripts/hooks/python.sh -c "import agentware_embedder_fastembed as b; v=b.get_embedder().embed(['probe'])[0]; print('embed dim', len(v))"
    # (d) Build the derived vector cache (sole writer = index rebuild).
    scripts/agentware index rebuild
    # (e) Persist the SETTINGS_AW retrieval choice.
@@ -626,6 +656,11 @@ fresh/compacted/backed-up and the operator never feels the cost. It is **default
 OFF / opt-in**, never runs while a loop session is active, and runs at low
 priority. Phase 1 is strictly deterministic (no LLM, no destructive
 deletes/merges, no auto-promotion). Full details live in `docs/GUIDE.md`.
+
+**On Windows, skip this step and do not offer it.** memfor does not support scheduling
+there yet, so `dream --install-schedule` refuses. On Linux, run `command -v crontab`
+before you ask: if it prints nothing, the install refuses there too, so say so, skip
+this step without turning dream on, and offer it again once cron is there.
 
 **In team mode, dream is the KB-maintenance + convergence-sync system** (NOT the
 package-update channel — that is the dedicated **signed updater + shared tick**,
@@ -707,6 +742,10 @@ and is a runtime kill switch (turning it OFF skips the job without uninstalling 
 tick). The migration runner rides along after a verified apply. Full details live in
 `docs/GUIDE.md` and `docs/release-signing.md`.
 
+**On Windows, or a Linux without `crontab`, skip this step too**, for the same reason
+as Step 7b-3: nothing can schedule the tick there, and `tick --install-schedule`
+refuses. Leave the updater off.
+
 1. Ask once: **"Enable automatic signed-channel agentware updates — a shared 30-min
    tick that applies only VERIFIED signed releases (checks ~6h, smoke-tests,
    auto-rolls-back on failure)? It's default OFF and never runs mid-loop.
@@ -767,8 +806,8 @@ resolve.
    **If `$AW_CLI` == `claude` (default):**
    ```
    # >>> agentware aliases >>>
-   alias PLAN_AW='(export AGENTWARE_INVOKED_FROM="$PWD"; echo "▶ agentware: $(cd "$AW_REPO" && scripts/agentware whereami --dir "$AGENTWARE_INVOKED_FROM" 2>/dev/null | python3 -c '"'"'import sys,json;d=json.load(sys.stdin);print(d.get("project_name","?")+" @ "+d.get("project_dir","unknown"))'"'"' 2>/dev/null || echo "no project resolved")"; cd "$AW_REPO" && claude --agent agentware-planner --dangerously-skip-permissions)'
-   alias WORK_AW='(export AGENTWARE_INVOKED_FROM="$PWD"; echo "▶ agentware: $(cd "$AW_REPO" && scripts/agentware whereami --dir "$AGENTWARE_INVOKED_FROM" 2>/dev/null | python3 -c '"'"'import sys,json;d=json.load(sys.stdin);print(d.get("project_name","?")+" @ "+d.get("project_dir","unknown"))'"'"' 2>/dev/null || echo "no project resolved")"; cd "$AW_REPO" && claude --agent agentware-execution --dangerously-skip-permissions)'
+   alias PLAN_AW='(export AGENTWARE_INVOKED_FROM="$PWD"; echo "▶ agentware: $(cd "$AW_REPO" && scripts/agentware whereami --dir "$AGENTWARE_INVOKED_FROM" 2>/dev/null | sed -n "s/^project_name: *//p; s/^project_dir: */@ /p" | paste -sd " " - | grep . || echo "no project resolved")"; cd "$AW_REPO" && claude --agent agentware-planner --dangerously-skip-permissions)'
+   alias WORK_AW='(export AGENTWARE_INVOKED_FROM="$PWD"; echo "▶ agentware: $(cd "$AW_REPO" && scripts/agentware whereami --dir "$AGENTWARE_INVOKED_FROM" 2>/dev/null | sed -n "s/^project_name: *//p; s/^project_dir: */@ /p" | paste -sd " " - | grep . || echo "no project resolved")"; cd "$AW_REPO" && claude --agent agentware-execution --dangerously-skip-permissions)'
    # <<< agentware aliases <<<
    ```
 
@@ -780,8 +819,8 @@ resolve.
    skip-permissions):
    ```
    # >>> agentware aliases >>>
-   alias PLAN_AW='(export AGENTWARE_INVOKED_FROM="$PWD"; echo "▶ agentware: $(cd "$AW_REPO" && scripts/agentware whereami --dir "$AGENTWARE_INVOKED_FROM" 2>/dev/null | python3 -c '"'"'import sys,json;d=json.load(sys.stdin);print(d.get("project_name","?")+" @ "+d.get("project_dir","unknown"))'"'"' 2>/dev/null || echo "no project resolved")"; cd "$AW_REPO" && codex --sandbox read-only "Read .claude/agents/agentware-planner.md and fully adopt that persona. You are the agentware PLANNER: design and write plans only, NEVER execute them.")'
-   alias WORK_AW='(export AGENTWARE_INVOKED_FROM="$PWD"; echo "▶ agentware: $(cd "$AW_REPO" && scripts/agentware whereami --dir "$AGENTWARE_INVOKED_FROM" 2>/dev/null | python3 -c '"'"'import sys,json;d=json.load(sys.stdin);print(d.get("project_name","?")+" @ "+d.get("project_dir","unknown"))'"'"' 2>/dev/null || echo "no project resolved")"; cd "$AW_REPO" && codex --dangerously-bypass-approvals-and-sandbox "Read .claude/agents/agentware-execution.md and fully adopt that persona. You are the agentware EXECUTION agent: implement the next plan task, verify it, and log progress.")'
+   alias PLAN_AW='(export AGENTWARE_INVOKED_FROM="$PWD"; echo "▶ agentware: $(cd "$AW_REPO" && scripts/agentware whereami --dir "$AGENTWARE_INVOKED_FROM" 2>/dev/null | sed -n "s/^project_name: *//p; s/^project_dir: */@ /p" | paste -sd " " - | grep . || echo "no project resolved")"; cd "$AW_REPO" && codex --sandbox read-only "Read .claude/agents/agentware-planner.md and fully adopt that persona. You are the agentware PLANNER: design and write plans only, NEVER execute them.")'
+   alias WORK_AW='(export AGENTWARE_INVOKED_FROM="$PWD"; echo "▶ agentware: $(cd "$AW_REPO" && scripts/agentware whereami --dir "$AGENTWARE_INVOKED_FROM" 2>/dev/null | sed -n "s/^project_name: *//p; s/^project_dir: */@ /p" | paste -sd " " - | grep . || echo "no project resolved")"; cd "$AW_REPO" && codex --dangerously-bypass-approvals-and-sandbox "Read .claude/agents/agentware-execution.md and fully adopt that persona. You are the agentware EXECUTION agent: implement the next plan task, verify it, and log progress.")'
    # <<< agentware aliases <<<
    ```
    Write the LITERAL absolute path (e.g. `/Users/you/agentware`), not the
@@ -822,7 +861,15 @@ resolve.
    This appends one `{ts, event:"onboarding", mode:"team", user_handle:"<h>"}`
    line to `$KDIR/logs/metrics.jsonl` (gitignored — never pushed). Power-user mode
    skips this.
-5. Announce:
+5. Finish the installation. This checks the programs, saves the installation
+   record on this computer (`install.json` beside `config.env`) and says
+   "Installation successful."
+   ```bash
+   scripts/agentware register-install
+   ```
+   Show the user what it prints and add nothing to it. If it names a missing
+   program, help to install it and run the command again.
+6. Announce:
    > "agentware is initialized. Your knowledge base + logs live at `<KDIR>`; the
    > orchestrator package stays read-only. Every session loads your MAIN.md
    > automatically and logs your prompts + transcripts to `<KDIR>/logs/`.
@@ -833,7 +880,7 @@ resolve.
    >
    > To change agentware itself, ask explicitly — I'll warn you first, since that
    > can destabilize the system."
-6. If the user originally asked for a task before onboarding kicked in, resume it.
+7. If the user originally asked for a task before onboarding kicked in, resume it.
 
 ---
 

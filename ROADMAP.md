@@ -71,20 +71,19 @@ audits the diff → learnings promote back into the memory recall trusts → the
   built: recall, gates, write-path scale, the flywheel (steering-capture + transcript miner), trust &
   staleness, fleet skills, and self-checkup.
 - 🟢 **Ready:** a few reliability/ops closers.
-- ⬜ **Open — the product & business half:** IP, CI, sandbox-by-default, GTM/wedge proof, and the
+- ⬜ **Open — the product & business half:** CI, sandbox-by-default, GTM/wedge proof, and the
   enterprise control plane. The engine is strong; this is the path to a fundable product.
 
 ---
 
 ## Strategic roadmap — priority-ordered (from the 2026-07-07 strategic audit)
 
-> **Gate logic:** nothing is fundable until IP is clean (#1) and diligence-proof until CI exists (#2);
+> **Gate logic:** nothing is diligence-proof until CI exists (#2);
 > confirmed security & correctness (#3–6) precede everything commercial; wedge/GTM proof (#7–10)
 > precedes the expensive control plane (#16). Status refreshed 2026-07-19.
 
 | # | Item | Category | Effort | Impact | Status |
 |---|------|----------|--------|--------|--------|
-| 1 | Resolve the AWS employment / IP overhang (written IP assignment + moonlighting clearance) | legal | L | 🔴 blocker | ⬜ open |
 | 2 | Stand up CI + branch protection (test suite, steering lint, AST guards, secret scan, release gate) | reliability | S | 🔴 blocker | ⬜ open |
 | 3 | Sandboxed runtime by default (opt-in skip-perms, scoped Bash allowlist, deny hook on package paths) | security | M | 🟠 high | ⬜ open |
 | 4 | Harden team-mode git-sync trust boundary (signed commits + trusted-author allowlist; vet synced skills) | security | L | 🔴 blocker | 🟡 partial (signed updater) |
@@ -106,9 +105,9 @@ audits the diff → learnings promote back into the memory recall trusts → the
 | 20 | Extract a clean runtime-adapter contract (spawn-argv + context-injector + stream-renderer per runtime) | product | M | 🟡 med | 🟡 partial (Codex + hybrid adapters) |
 | 21 | Ship remaining planned features + roadmap currency (auto-skill-promotion, OKF export, multi-hop, decay; MAIN.md; this ROADMAP.md) | product | L | 🟢 low | ✅ mostly (P1–P5 + this doc) |
 
-**The 5 that matter most:** (1) clear the AWS/IP question in writing; (2) add CI so every gate actually
-runs; (3–4) sandbox-by-default + close the team-sync RCE before any team GA; (5) a free honesty pass so
-the strong evidence stops getting discounted.
+**The 4 that matter most:** (#2) add CI so every gate actually runs; (#3–4) sandbox-by-default + close
+the team-sync RCE before any team GA; (#5) a free honesty pass so the strong evidence stops getting
+discounted.
 
 **Open diligence questions** (flagged by the audit, still unanswered): subscription-ToS compatibility for
 unattended programmatic use · a **live end-to-end run was never done** (all loop tests use a fake agent
@@ -144,7 +143,7 @@ where you start trusting it unattended."*
 
 ## What's next
 
-1. **The 5 strategic blockers** (#1 IP, #2 CI, #3 sandbox-default, #4 team-sync, #5 honesty pass) — the
+1. **The 4 strategic blockers** (#2 CI, #3 sandbox-default, #4 team-sync, #5 honesty pass) — the
    path from strong engine to fundable product.
 2. **Reliability/ops closers** — the review-gate spawn-resilience fix and the workorder/eval housekeeping.
 3. **Finish #21** — OKF export (ship or retire), backfill plans for untracked shipped features.

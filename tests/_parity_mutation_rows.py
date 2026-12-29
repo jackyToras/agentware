@@ -123,8 +123,8 @@ MUTATION_PROBES = {
     "docs:walkthrough-is-executed": {
         "kind": "replace",
         "path": "docs/add-a-feature.md",
-        "find": "-EXPECTED_SURFACES = 128\n+EXPECTED_SURFACES = 129",
-        "replace": "-EXPECTED_SURFACES = 127\n+EXPECTED_SURFACES = 129"
+        "find": "-EXPECTED_SURFACES = 129\n+EXPECTED_SURFACES = 130",
+        "replace": "-EXPECTED_SURFACES = 128\n+EXPECTED_SURFACES = 130"
     },
     "skills:modular-development-procedure": {
         "kind": "delete-path",
@@ -215,7 +215,7 @@ MUTATION_PROBES = {
     "kb:atomic-durable-write": {
         "kind": "replace",
         "path": "scripts/agentware_lib/knowledge/index/indexwrite.py",
-        "find": "    fd, tmp = tempfile.mkstemp(prefix=\".index.\", suffix=\".tmp\", dir=d)\n    try:\n        with os.fdopen(fd, \"w\", encoding=\"utf-8\") as f:\n            json.dump(data, f, indent=2, ensure_ascii=False)\n            f.write(\"\\n\")\n            f.flush()\n            os.fsync(f.fileno())\n        os.chmod(tmp, _replace_mode(path))\n        os.replace(tmp, path)\n    except BaseException:",
+        "find": "    fd, tmp = tempfile.mkstemp(prefix=\".index.\", suffix=\".tmp\", dir=d)\n    try:\n        with os.fdopen(fd, \"w\", encoding=\"utf-8\", newline=\"\\n\") as f:\n            json.dump(data, f, indent=2, ensure_ascii=False)\n            f.write(\"\\n\")\n            f.flush()\n            os.fsync(f.fileno())\n        os.chmod(tmp, _replace_mode(path))\n        # Readers (recall, the dashboard, a virus scanner) take no lock, and on\n        # Windows any of them blocks the replace.\n        filelock.retry_busy(lambda: os.replace(tmp, path))\n    except BaseException:",
         "replace": "    tmp = os.path.join(d, \".index.donor.unused\")\n    try:\n        with open(path, \"w\", encoding=\"utf-8\") as f:\n            json.dump(data, f, indent=2, ensure_ascii=False)\n            f.write(\"\\n\")\n    except BaseException:"
     },
     "kb:reentrant-index-lock": {
@@ -567,6 +567,12 @@ MUTATION_PROBES = {
         "path": "scripts/agentware_lib/ops/agentactivity.py",
         "find": "        r = dict(r)            # never mutate the cached/shared row",
         "replace": "        r = r",
+    },
+    "surface:register-install": {
+        "kind": "replace",
+        "path": "scripts/agentware_lib/features/installrecord.py",
+        "find": "known or str(uuid.uuid4())",
+        "replace": "str(uuid.uuid4())",
     },
 }
 

@@ -200,6 +200,11 @@
     {
       "layer": "lib",
       "line_cap": 600,
+      "path": "scripts/agentware_lib/core/filelock.py"
+    },
+    {
+      "layer": "lib",
+      "line_cap": 600,
       "path": "scripts/agentware_lib/core/frontmatter.py"
     },
     {
@@ -526,6 +531,11 @@
       "layer": "lib",
       "line_cap": 600,
       "path": "scripts/agentware_lib/features/indexcmd.py"
+    },
+    {
+      "layer": "lib",
+      "line_cap": 600,
+      "path": "scripts/agentware_lib/features/installrecord.py"
     },
     {
       "layer": "lib",
@@ -1290,6 +1300,11 @@
     {
       "layer": "scripts",
       "line_cap": 250,
+      "path": "scripts/agentware_register.py"
+    },
+    {
+      "layer": "scripts",
+      "line_cap": 250,
       "path": "scripts/aw-knowledge-dir"
     },
     {
@@ -1331,6 +1346,11 @@
       "layer": "hooks",
       "line_cap": 250,
       "path": "scripts/hooks/log-tool.sh"
+    },
+    {
+      "layer": "hooks",
+      "line_cap": 250,
+      "path": "scripts/hooks/python.sh"
     },
     {
       "layer": "hooks",
@@ -2330,6 +2350,11 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/integration/test_cross_process_locks.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/integration/test_dashboard.py"
     },
     {
@@ -2356,6 +2381,11 @@
       "layer": "tests",
       "line_cap": 600,
       "path": "tests/integration/test_fanout_merge_queue.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/integration/test_gates_run_in_bash.py"
     },
     {
       "layer": "tests",
@@ -2425,6 +2455,11 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/integration/test_plan_writers_take_turns.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/integration/test_poisoned_index.py"
     },
     {
@@ -2450,7 +2485,22 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/integration/test_register_sender.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/integration/test_resolver_parity.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/integration/test_resolver_windows.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/integration/test_saves_under_contention.py"
     },
     {
       "layer": "tests",
@@ -2470,7 +2520,27 @@
     {
       "layer": "tests",
       "line_cap": 600,
+      "path": "tests/integration/test_text_is_utf8_and_lf.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
       "path": "tests/integration/test_transcript_miner_wiring.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/integration/test_windows_jq_line_ends.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/integration/test_windows_paths_and_processes.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/integration/test_windows_python_lookup.py"
     },
     {
       "layer": "tests",
@@ -2501,6 +2571,11 @@
       "layer": "tests",
       "line_cap": 600,
       "path": "tests/unit/core/test_embedderapi.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/unit/core/test_filelock.py"
     },
     {
       "layer": "tests",
@@ -2716,6 +2791,11 @@
       "layer": "tests",
       "line_cap": 600,
       "path": "tests/unit/features/test_indexcmd.py"
+    },
+    {
+      "layer": "tests",
+      "line_cap": 600,
+      "path": "tests/unit/features/test_installrecord.py"
     },
     {
       "layer": "tests",
@@ -4540,6 +4620,7 @@
         "agentware_lib.features.dreamjournal",
         "agentware_lib.features.dreamsteps.stepdetectreport",
         "agentware_lib.features.graphdag.graphrun",
+        "agentware_lib.features.installrecord",
         "agentware_lib.features.mcp",
         "agentware_lib.features.migratecmd",
         "agentware_lib.features.pkgapply",
@@ -4625,6 +4706,41 @@
       "owns": "the embedder protocol contract (BACKEND_FACTORY_ATTR / REQUIRED_EMBEDDER_ATTRS / OPTIONAL_EMBEDDER_ATTRS), its named rejection error (EmbedderProtocolError), the two validators (validate_backend_module / validate_embedder), the registry of shipped backends (REGISTERED_BACKENDS / registered_names / registered_summary / resolve_registered) and the ONE definition of the embedding rounding constant (EMBED_ROUND_DP / round_vector).",
       "path": "scripts/agentware_lib/core/embedderapi.py",
       "test_file": "tests/unit/core/test_embedderapi.py",
+      "test_file_present": true,
+      "verbs": []
+    },
+    {
+      "anchor_symbols": [
+        "BUSY_WAITS",
+        "LOCK_EX",
+        "LOCK_UN",
+        "flock",
+        "retry_busy",
+        "windows_flock"
+      ],
+      "depended_on_by": [
+        "agentware_lib.core.pkghome",
+        "agentware_lib.core.pkgstate",
+        "agentware_lib.features.dreamgate",
+        "agentware_lib.features.skillsync",
+        "agentware_lib.knowledge.index.indexlock",
+        "agentware_lib.knowledge.index.indexread",
+        "agentware_lib.knowledge.index.indexwrite",
+        "agentware_lib.knowledge.relatecmd",
+        "agentware_lib.ops.planauthor.planedit",
+        "agentware_lib.ops.planauthor.planstate",
+        "agentware_lib.ops.preferqueue",
+        "agentware_lib.ops.team",
+        "agentware_lib.retrieval.bm25"
+      ],
+      "dependency_direction": "core -> (nothing above)",
+      "depends_on": [],
+      "layer": "core",
+      "name": "agentware_lib.core.filelock",
+      "not_owns": "any lock's scope, path or reentrancy (the index lock lives in agentware_lib.knowledge.index.indexlock); POSIX locking, which stays on `fcntl`.",
+      "owns": "the `msvcrt`-backed stand-in for the slice of `fcntl` this package uses — LOCK_EX / LOCK_UN / flock() — and windows_flock(), which a caller's guarded `import fcntl` falls back to; and retry_busy(), for a file another process has open.",
+      "path": "scripts/agentware_lib/core/filelock.py",
+      "test_file": "tests/unit/core/test_filelock.py",
       "test_file_present": true,
       "verbs": []
     },
@@ -4723,7 +4839,9 @@
         "_git_timed",
         "_git_upstream_name",
         "_is_ancestor",
+        "_kill_tree",
         "_pinned_ref",
+        "git_bash",
         "git_fetch",
         "git_has_upstream",
         "git_is_clean",
@@ -4741,6 +4859,7 @@
         "agentware_lib.features.fanoutmq.mqintegrate",
         "agentware_lib.features.fanoutmq.mqteardown",
         "agentware_lib.features.graphdag.graphlane",
+        "agentware_lib.features.installrecord",
         "agentware_lib.features.pkgapply",
         "agentware_lib.features.pkgreconcile",
         "agentware_lib.features.pkgupdater",
@@ -4892,7 +5011,8 @@
       "anchor_symbols": [
         "CLI_SELF",
         "REPO_ROOT",
-        "_find_repo_root"
+        "_find_repo_root",
+        "cli_argv"
       ],
       "depended_on_by": [
         "agentware_lib.core.config.configkeys",
@@ -4907,6 +5027,7 @@
         "agentware_lib.features.fanoutmq.mqteardown",
         "agentware_lib.features.graphdag.graphedit",
         "agentware_lib.features.graphdag.graphexec",
+        "agentware_lib.features.installrecord",
         "agentware_lib.features.pkgapply",
         "agentware_lib.features.pkgreconcile",
         "agentware_lib.features.pkgupdater",
@@ -5008,7 +5129,9 @@
         "agentware_lib.ops.releasepreflight"
       ],
       "dependency_direction": "core -> (nothing above)",
-      "depends_on": [],
+      "depends_on": [
+        "agentware_lib.core.filelock"
+      ],
       "layer": "core",
       "name": "agentware_lib.core.pkghome",
       "not_owns": "the publisher signing-key anchor built on top of it (key parsing, fingerprints, pin/list) -> agentware_lib.core.pkgtrust; the `trust` CLI -> agentware_lib.features.trustcmd; the update channel (task 41) and the release preflight (task 42), which consume this module rather than extend it.",
@@ -5046,6 +5169,7 @@
       "dependency_direction": "core -> (nothing above)",
       "depends_on": [
         "agentware_lib.core.dates",
+        "agentware_lib.core.filelock",
         "agentware_lib.core.pkghome"
       ],
       "layer": "core",
@@ -5528,6 +5652,7 @@
     },
     {
       "anchor_symbols": [
+        "_discard",
         "_emit_curation_entry",
         "_finish_curation_write",
         "_refuse_existing_entry"
@@ -5600,6 +5725,7 @@
         "_dream_lock_path",
         "_dream_pid_alive",
         "_dream_read_lock",
+        "_windows_pid_alive",
         "dream_acquire_lock",
         "dream_gate_reason",
         "dream_lock_is_stale",
@@ -5615,6 +5741,7 @@
       ],
       "dependency_direction": "features -> core, knowledge, ops, retrieval",
       "depends_on": [
+        "agentware_lib.core.filelock",
         "agentware_lib.core.kblayout"
       ],
       "layer": "features",
@@ -5672,7 +5799,8 @@
         "_dream_launchd_plist_path",
         "_dream_schedule_hm",
         "_dream_scheduler_log_path",
-        "_dream_uninstall_schedule"
+        "_dream_uninstall_schedule",
+        "_refuse_without_crontab"
       ],
       "depended_on_by": [
         "agentware_lib.features.dream",
@@ -6708,6 +6836,46 @@
     },
     {
       "anchor_symbols": [
+        "_architecture",
+        "_hand_over",
+        "_has",
+        "_known_id",
+        "_load",
+        "_number_in_file",
+        "_package_version",
+        "_platform",
+        "_register",
+        "_save",
+        "build_record",
+        "cmd_register_install",
+        "record_path",
+        "register_register_install"
+      ],
+      "depended_on_by": [],
+      "dependency_direction": "features -> core, knowledge, ops, retrieval",
+      "depends_on": [
+        "agentware_lib.core.dates",
+        "agentware_lib.core.gitio",
+        "agentware_lib.core.paths",
+        "agentware_lib.features.pkgapply"
+      ],
+      "layer": "features",
+      "name": "agentware_lib.features.installrecord",
+      "not_owns": "sending (the separate program scripts/agentware_register.py, which holds the address and the list of fields that may leave), the settings file config.env (agentware_lib.core.config), the version of the package (agentware_lib.features.pkgapply).",
+      "owns": "the last step of an installation: which programs must be there, the record of this installation (its fields and their closed values), the file that keeps it in the person's settings folder, and the verb `register-install` that says \"Installation successful\" or what is missing.",
+      "path": "scripts/agentware_lib/features/installrecord.py",
+      "test_file": "tests/unit/features/test_installrecord.py",
+      "test_file_present": true,
+      "verbs": [
+        {
+          "attr": "register_register_install",
+          "order": 250,
+          "verb": "register-install"
+        }
+      ]
+    },
+    {
+      "anchor_symbols": [
         "MCP_PROTOCOL_VERSION",
         "MCP_QUERY_SELECTORS",
         "MCP_RECALL_STRATEGIES",
@@ -6826,6 +6994,7 @@
       ],
       "depended_on_by": [
         "agentware_lib.features.dreamsteps.dreamcapture",
+        "agentware_lib.features.installrecord",
         "agentware_lib.features.pkgreconcile",
         "agentware_lib.features.pkgupdater",
         "agentware_lib.features.updatecmd",
@@ -7065,6 +7234,7 @@
       "anchor_symbols": [
         "REVIEW_AGENT_TIMEOUT",
         "REVIEW_PROMPT_ARGV_MAX",
+        "REVIEW_PROMPT_ARGV_MAX_WINDOWS",
         "REVIEW_REVIEWER_PERSONA",
         "REVIEW_SLEEP",
         "REVIEW_SLOW_FAILURE_FRACTION",
@@ -7078,8 +7248,10 @@
         "_review_invoke_agent",
         "_review_is_deadline_class",
         "_review_is_transient_failure",
+        "_review_prompt_argv_max",
         "_review_spawn_diagnostic",
-        "_review_spawn_once"
+        "_review_spawn_once",
+        "_review_stdin"
       ],
       "depended_on_by": [
         "agentware_lib.ops.checkupemit",
@@ -7371,6 +7543,7 @@
       "dependency_direction": "features -> core, knowledge, ops, retrieval",
       "depends_on": [
         "agentware_lib.core.dates",
+        "agentware_lib.core.filelock",
         "agentware_lib.core.paths",
         "agentware_lib.features.skilllock",
         "agentware_lib.features.skills"
@@ -7699,12 +7872,13 @@
       ],
       "dependency_direction": "knowledge -> core",
       "depends_on": [
+        "agentware_lib.core.filelock",
         "agentware_lib.core.kblayout"
       ],
       "layer": "knowledge",
       "name": "agentware_lib.knowledge.index.indexlock",
-      "not_owns": "the atomic index writer (save_index) -> agentware_lib.knowledge.index.indexwrite; the READ primitives + the lockfile's relative name (KB_INDEX_LOCK_REL lives with the rest of the KB layout in agentware_lib.core.kblayout, which also gitignores it) -> indexread / core; the rebuild orchestrators that TAKE this lock -> indexrebuild.",
-      "owns": "the gitignored lockfile path helper (_index_lock_path) and the reentrant, thread-safe, cross-process critical section (_index_lock) that every mutating verb wraps around its whole `load_index -> mutate -> save_index`, plus the process-wide state it needs (_INDEX_LOCK_GUARD / _INDEX_LOCK_STATE) and the guarded `fcntl` import (_fcntl) that lets the whole thing degrade best-effort where flock is unavailable.",
+      "not_owns": "the Windows stand-in for flock -> agentware_lib.core.filelock; the atomic index writer (save_index) -> agentware_lib.knowledge.index.indexwrite; the READ primitives + the lockfile's relative name (KB_INDEX_LOCK_REL lives with the rest of the KB layout in agentware_lib.core.kblayout, which also gitignores it) -> indexread / core; the rebuild orchestrators that TAKE this lock -> indexrebuild.",
+      "owns": "the gitignored lockfile path helper (_index_lock_path) and the reentrant, thread-safe, cross-process critical section (_index_lock) that every mutating verb wraps around its whole `load_index -> mutate -> save_index`, plus the process-wide state it needs (_INDEX_LOCK_GUARD / _INDEX_LOCK_STATE) and the guarded `fcntl` import (_fcntl, on Windows the msvcrt stand-in) that lets the whole thing degrade best-effort where neither is available.",
       "path": "scripts/agentware_lib/knowledge/index/indexlock.py",
       "test_file": "tests/unit/knowledge/test_indexlock.py",
       "test_file_present": true,
@@ -7739,6 +7913,7 @@
       ],
       "dependency_direction": "knowledge -> core",
       "depends_on": [
+        "agentware_lib.core.filelock",
         "agentware_lib.core.kblayout",
         "agentware_lib.knowledge.index.indexrebuild"
       ],
@@ -7848,6 +8023,7 @@
       "dependency_direction": "knowledge -> core",
       "depends_on": [
         "agentware_lib.core.dates",
+        "agentware_lib.core.filelock",
         "agentware_lib.knowledge.index.indexread"
       ],
       "layer": "knowledge",
@@ -7867,6 +8043,7 @@
         "_GENERIC_HANDLES",
         "_operator_email",
         "_package_files",
+        "_spellings",
         "operator_identity_strings",
         "redact_operator_identity",
         "scan_personal_data"
@@ -7958,6 +8135,7 @@
       "depended_on_by": [],
       "dependency_direction": "knowledge -> core",
       "depends_on": [
+        "agentware_lib.core.filelock",
         "agentware_lib.core.frontmatter"
       ],
       "layer": "knowledge",
@@ -7983,6 +8161,7 @@
         "_skill_summary",
         "skill_entry_id",
         "skill_md_path",
+        "skill_md_to_lf",
         "skill_register_entry",
         "skill_unregister_entry"
       ],
@@ -9129,6 +9308,7 @@
         "cmd_plan_add_task",
         "cmd_plan_set_status",
         "cmd_plan_target_dirs",
+        "plan_writer",
         "register_plan"
       ],
       "depended_on_by": [
@@ -9152,6 +9332,7 @@
       "dependency_direction": "ops -> core, knowledge, retrieval",
       "depends_on": [
         "agentware_lib.core.dates",
+        "agentware_lib.core.filelock",
         "agentware_lib.core.routing",
         "agentware_lib.ops.planauthor.plannew",
         "agentware_lib.ops.planauthor.planstate",
@@ -9177,6 +9358,7 @@
     {
       "anchor_symbols": [
         "_KERNEL_CONFUSABLE_TT",
+        "_KERNEL_DRIVE_PATH_RE",
         "_KERNEL_HOME_RE",
         "_KERNEL_PATH_TOKENS",
         "_KERNEL_TOK_EDGE_RE",
@@ -9325,6 +9507,7 @@
       "dependency_direction": "ops -> core, knowledge, retrieval",
       "depends_on": [
         "agentware_lib.core.dates",
+        "agentware_lib.core.filelock",
         "agentware_lib.core.routing",
         "agentware_lib.ops.planauthor.planedit",
         "agentware_lib.ops.planauthor.plansanitize",
@@ -9902,6 +10085,7 @@
       "dependency_direction": "ops -> core, knowledge, retrieval",
       "depends_on": [
         "agentware_lib.core.dates",
+        "agentware_lib.core.filelock",
         "agentware_lib.core.projectcontext",
         "agentware_lib.ops.planauthor.planedit",
         "agentware_lib.ops.preferadmit",
@@ -10902,6 +11086,8 @@
     {
       "anchor_symbols": [
         "_registry_add_member",
+        "_registry_add_member_locked",
+        "_registry_lock_dir",
         "_scaffold_team_dir",
         "_team_caller_handle",
         "_team_join",
@@ -10920,6 +11106,7 @@
       "dependency_direction": "ops -> core, knowledge, retrieval",
       "depends_on": [
         "agentware_lib.core.dates",
+        "agentware_lib.core.filelock",
         "agentware_lib.core.kblayout",
         "agentware_lib.core.orgkeys",
         "agentware_lib.core.routing"
@@ -11204,6 +11391,7 @@
       ],
       "dependency_direction": "retrieval -> core, knowledge",
       "depends_on": [
+        "agentware_lib.core.filelock",
         "agentware_lib.retrieval.corpus",
         "agentware_lib.retrieval.pinpolicy"
       ],
